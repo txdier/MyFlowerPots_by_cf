@@ -7,11 +7,59 @@ import {
   expectStatus,
   registerUser,
   resetWorkerTestDatabase,
+  testDb,
 } from '../helpers/worker-api';
 
 describe('api regression: care records, timelines, and schedules', () => {
   beforeEach(async () => {
     await resetWorkerTestDatabase();
+  });
+
+  it('isolates reminder delays, cycle resets and undo by user and operation', async () => {
+    const owner = await registerUser('ignore');
+    const other = await registerUser('other');
+    const pot = await createPot(owner);
+    const db = testDb();
+    const path = '/api/care-schedules/reminders';
+    const read = async (token = owner.token) => (await expectOk(await api(path, { token }))).data;
+    const change = (body: object, token = owner.token) => api(path + '/ignore', { method: 'POST', token, body });
+    await db.prepare(`INSERT INTO care_schedules (pot_id, care_type, interval_days, created_at)
+      VALUES (?, 'water', 3, '2020-01-01'), (?, 'fertilize', 7, '2020-01-01')`).bind(pot, pot).run();
+    const tasks = await read();
+    expect(tasks).toHaveLength(2);
+    const scheduleIds = tasks.map((t: any) => t.scheduleId);
+    const batch = { mode: 'skip', scheduleIds };
+    expectStatus(await change(batch, other.token), 409);
+    await db.prepare('INSERT INTO pot_collaborators (pot_id,user_id) VALUES (?,?)').bind(pot, other.userId).run();
+    expectStatus(await change({ ...batch, mode: 'custom', date: tasks[0].today }), 400);
+    expectStatus(await change({ ...batch, mode: 'custom', date: '2099-02-30' }), 400);
+    for (const mode of [1, 3, 7, 'custom']) {
+      const result = await expectOk(await change({ mode, scheduleIds: [scheduleIds[0]], date: '2099-01-01' }));
+      expect(await read()).toHaveLength(1);
+      expectStatus(await change(batch), 409);
+      const undo = { mode: 'undo', operationId: result.operationId };
+      expectStatus(await change(undo, other.token), 409);
+      expect((await expectOk(await change(undo))).data).toHaveLength(2);
+    }
+    const skipped = await expectOk(await change(batch));
+    expect(await read()).toHaveLength(0);
+    const detail = async (token: string) => (await expectOk(await api(`/api/pots/${pot}/detail-bundle`, { token }))).data.careSchedules;
+    expect((await detail(owner.token)).map((s: any) => s.reset_date)).toEqual([tasks[0].today, tasks[0].today]);
+    expect((await detail(other.token)).map((s: any) => s.reset_date)).toEqual([null, null]);
+    expect((await expectOk(await api('/api/bootstrap', { token: owner.token }))).careReminders).toHaveLength(0);
+    expect(await read(other.token)).toHaveLength(2);
+    await db.prepare("UPDATE care_reminder_preferences SET reset_date = date(reset_date, '-3 days')").run();
+    expect(await read()).toMatchObject([{ careType: 'water', daysSinceCare: 3, lastCare: null }]);
+    const delay = await expectOk(await change({ mode: 1, scheduleIds: [(await read())[0].scheduleId] }));
+    const byPot = await expectOk(await api(`/api/care-schedules/pot/${pot}`, { token: owner.token }));
+    const water = byPot.data.find((s: any) => s.care_type === 'water');
+    expect(water.resume_date > tasks[0].today).toBe(true);
+    expect(water.schedule_last_care).toBeNull();
+    await expectOk(await change({ mode: 'undo', operationId: delay.operationId }));
+    expect(await read()).toMatchObject([{ daysSinceCare: 3 }]);
+    await expectOk(await change({ mode: 'undo', operationId: skipped.operationId }));
+    expect(await read()).toHaveLength(2);
+    expect(await db.prepare('SELECT COUNT(*) FROM care_records').first('COUNT(*)')).toBe(0);
   });
 
   it('covers single and batch care record CRUD, image JSON compatibility, timelines, and last care summary', async () => {

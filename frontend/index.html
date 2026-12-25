@@ -36,17 +36,17 @@
 
 
     <!-- Tailwind CSS & Custom Styles (Optimized) -->
-    <link rel="stylesheet" href="css/tailwind-built.css?v=20260421-search">
+    <link rel="stylesheet" href="css/tailwind-built.css?v=reminder-ignore-2">
     <link rel="stylesheet" href="css/app.css?v=20260516-search-filter">
 
     <!-- 图标库 -->
-    <link rel="stylesheet" href="css/icons-home.css?v=20260518-pagespeed">
-    <link rel="stylesheet" href="css/index-page.css?v=20260510-page-split">
+    <link rel="stylesheet" href="css/icons-home.css?v=reminder-ignore-2">
+    <link rel="stylesheet" href="css/index-page.css?v=reminder-ignore-1">
 
     <!-- 配置脚本 -->
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
     <script src="js/config.js?v=20260429-turnstile"></script>
-    <script src="js/api-client.min.js?v=20260519-local-time" defer></script>
+    <script src="js/api-client.min.js?v=reminder-ignore-1" defer></script>
     <script src="js/pwa-diagnostics.js?v=20260508-pwa-diagnostics"></script>
     <script src="js/media-utils.js?v=20260507-image-cache"></script>
     <script src="js/pot-permissions.js?v=20260421-refactor"></script>
@@ -383,6 +383,10 @@
             class="container mt-2 animate-fade-in"
             :class="shouldHideHomeChrome ? 'opacity-0 pointer-events-none' : 'opacity-100'">
             <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div v-if="careReminders.length > 1" class="flex items-center justify-between px-3 border-b border-gray-50 text-xs">
+                    <span class="text-gray-400">共 {{ groupedReminders.length }} 个花盆</span>
+                    <button class="py-2.5 font-bold text-green-600" @click="openIgnore()">批量忽略</button>
+                </div>
                 <div class="divide-y divide-gray-50 max-h-60 overflow-y-auto">
                     <div v-for="group in groupedReminders" :key="group.potId" @click.stop="goToPotDetail(group.potId)"
                         class="flex gap-3 p-3 cursor-pointer active:bg-gray-50 transition items-start">
@@ -403,18 +407,19 @@
                             </div>
 
                             <div class="space-y-2">
-                                <div v-for="(task, idx) in group.tasks" :key="idx">
+                                <div v-for="task in group.tasks" :key="task.scheduleId">
                                     <div class="flex items-center text-xs">
-                                        <span class="w-16 font-bold flex items-center shrink-0"
+                                        <span class="w-16 min-w-0 font-bold flex items-center"
                                             :class="getReminderTypeColor(task.careType, task.customAction)">
                                             <i class="fa w-5 text-center mr-1"
                                                 :class="getReminderTypeIcon(task.careType, task.customAction)"></i>
-                                            {{ task.customAction || getReminderTypeLabel(task.careType,
-                                            task.customAction) }}
+                                            <span class="truncate" :title="task.customAction">{{ task.customAction || getReminderTypeLabel(task.careType, task.customAction) }}</span>
                                         </span>
-                                        <span class="text-gray-400 scale-90 origin-left ml-1">已过 <span class="font-bold"
+                                        <span class="text-gray-400 scale-90 origin-left ml-1 shrink-0">已过 <span class="font-bold"
                                                 :class="task.daysSinceCare > 7 ? 'text-red-400' : 'text-orange-400'">{{
                                                 task.daysSinceCare }}</span> 天</span>
+                                        <button class="ml-auto shrink-0 text-gray-500 pl-2 py-2 -my-1.5 active:text-green-600"
+                                            @click.stop="openIgnore(task)">忽略</button>
                                     </div>
 
                                     <div v-if="getTaskSeasonalTip(group.potId, task.careType, task.customAction)"
@@ -1531,6 +1536,73 @@
             </div>
         </div>
 
+        <dialog ref="ignoreDialog" class="reminder-dialog rounded-3xl shadow-2xl text-gray-800"
+            aria-labelledby="ignore-title" @close="ignoreForm.tasks = []"
+            @cancel="ignoreForm.busy && $event.preventDefault()"
+            @click.self="!ignoreForm.busy && ignoreDialog.close()">
+            <div v-if="ignoreForm.tasks.length" class="flex flex-col max-h-[inherit]">
+                <div class="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-gray-50">
+                    <div class="min-w-0">
+                        <h3 id="ignore-title" class="text-lg font-black">{{ ignoreForm.batch ? '批量忽略提醒' : '忽略提醒' }}</h3>
+                        <p v-if="ignoreForm.batch" class="text-xs text-gray-500 mt-1">已选 {{ selectedPotCount }} 个花盆，{{ selectedReminders.length }} 项养护</p>
+                        <p v-else class="text-sm mt-1 break-all">{{ ignoreForm.tasks[0].potName }} · {{ ignoreTypes[0].label }}</p>
+                    </div>
+                    <button aria-label="关闭" class="text-gray-400 p-2" :disabled="ignoreForm.busy" @click="ignoreDialog.close()"><i class="fa fa-times"></i></button>
+                </div>
+                <div class="px-5 py-3 text-sm overflow-y-auto overscroll-contain min-h-0" :inert="ignoreForm.busy || undefined">
+                    <div v-if="ignoreTypes.length > 1" class="mb-3">
+                        <p class="text-xs text-gray-500 mb-2">忽略范围</p>
+                        <button class="w-full flex justify-between items-center rounded-xl bg-gray-50 p-3"
+                            :aria-expanded="ignoreForm.expanded" @click="ignoreForm.expanded = !ignoreForm.expanded">
+                            {{ ignoreForm.types.length === ignoreTypes.length ? '全部养护' : '已选 ' + ignoreForm.types.length + ' 种养护' }}（{{ selectedReminders.length }} 项）
+                            <i class="fa fa-chevron-down text-gray-400" :class="{ 'rotate-180': ignoreForm.expanded }"></i>
+                        </button>
+                        <div v-if="ignoreForm.expanded" class="max-h-[200px] overflow-y-auto overscroll-contain px-3">
+                            <label class="flex items-center gap-2 h-10">
+                                <input type="checkbox" :checked="ignoreForm.types.length === ignoreTypes.length"
+                                    :indeterminate="ignoreForm.types.length > 0 && ignoreForm.types.length < ignoreTypes.length"
+                                    @change="toggleAllTypes($event.target.checked)">全部养护
+                            </label>
+                            <label v-for="type in ignoreTypes" :key="type.value" class="flex items-center gap-2 h-10">
+                                <input type="checkbox" v-model="ignoreForm.types" :value="type.value">
+                                <i class="fa text-green-600" :class="type.icon"></i>
+                                <span class="truncate" :title="type.label">{{ type.label }}</span>
+                                <span class="text-xs ml-auto shrink-0 text-gray-500">{{ type.tasks.length }} 项</span>
+                            </label>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500">{{ selectedReminders.length ? '何时再次提醒你？' : '请先选择养护类型' }}</p>
+                    <button v-for="option in ignoreOptions" :key="option.mode" @click="chooseIgnoreMode(option.mode)"
+                        :disabled="!selectedReminders.length || ignoreForm.busy"
+                        class="flex items-center gap-2.5 w-full text-left p-3 mt-2 rounded-2xl transition active:scale-[0.98] active:bg-green-100 disabled:opacity-50"
+                        :class="ignoreForm.mode === option.mode ? 'bg-green-50' : 'bg-gray-50'">
+                        <span class="flex items-center justify-center shrink-0 w-8 h-8 rounded-full bg-green-100 text-green-600">
+                            <i class="fa" :class="option.icon" aria-hidden="true"></i>
+                        </span>
+                        <span class="flex-1 min-w-0">
+                            <span class="flex items-center justify-between gap-1">
+                                <span class="font-bold">{{ option.label }}</span>
+                                <span v-if="option.hint" class="text-xs font-medium text-green-700">{{ option.hint }}</span>
+                            </span>
+                            <span v-if="option.description" class="block text-xs text-gray-500 mt-1">{{ option.description }}</span>
+                        </span>
+                        <i class="fa fa-chevron-right shrink-0 text-xs text-gray-400" aria-hidden="true"></i>
+                    </button>
+                    <p v-if="ignoreForm.error" role="alert" class="text-red-500 text-xs mt-2">{{ ignoreForm.error }}</p>
+                </div>
+                <div v-if="ignoreForm.mode === 'custom'" class="px-5 pb-4 shrink-0">
+                    <input type="date" aria-label="再次提醒日期" :min="tomorrow" :disabled="ignoreForm.busy"
+                        v-model="ignoreForm.date" class="p-3 rounded-xl border border-green-200 w-full min-w-0 mb-3">
+                    <button class="bg-green-600 text-white rounded-xl w-full py-3 font-bold disabled:opacity-40"
+                        :disabled="!canIgnore" @click="submitIgnore">确认忽略（{{ selectedReminders.length }} 项）</button>
+                </div>
+            </div>
+        </dialog>
+        <div v-if="ignoreNotice" role="status" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[73] bg-gray-800 text-white rounded-2xl px-4 text-sm flex items-center gap-4 shadow-lg w-max max-w-[90vw]">
+            {{ ignoreNotice.text }}
+            <button class="py-3 text-green-300 font-bold shrink-0" :disabled="ignoreForm.busy" @click="undoIgnore">撤销</button>
+        </div>
+
         <div v-if="showBatchActionSheet" class="fixed inset-0 z-[72] flex items-end justify-center p-2 sm:p-4">
             <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click.stop.prevent="closeBatchActionSheet">
             </div>
@@ -1651,7 +1723,7 @@
         </div>
     </div>
 
-    <script src="js/pages/index-page.min.js?v=20260519-local-time" defer></script>
+    <script src="js/pages/index-page.min.js?v=reminder-ignore-2" defer></script>
 
 </body>
 

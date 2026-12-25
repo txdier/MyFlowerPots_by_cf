@@ -62,6 +62,7 @@ const tablesToDrop = [
   'pot_collab_invites',
   'pot_viewers',
   'pot_collaborators',
+  'care_reminder_preferences',
   'care_schedules',
   'timelines',
   'care_records',

@@ -1200,6 +1200,10 @@ class APIClient {
         return this.request('/api/care-schedules/reminders');
     }
 
+    async ignoreCareReminders(body) {
+        return this.request('/api/care-schedules/reminders/ignore', { method: 'POST', body });
+    }
+
     async createCareSchedule(scheduleData) {
         return this.request('/api/care-schedules', {
             method: 'POST',

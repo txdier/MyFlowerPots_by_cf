@@ -1356,6 +1356,8 @@
                         ?? schedule?.lastCare
                         ?? schedule?.last_care
                     );
+                    const resetDate = parseCalendarDay?.(schedule?.reset_date);
+                    if (resetDate && (!scheduleLastCareDate || resetDate > scheduleLastCareDate)) return resetDate;
                     return scheduleLastCareDate
                         || scheduleCreatedDate
                         || parseCalendarDay?.(pot.value?.plant_date)
@@ -1381,7 +1383,12 @@
                     const today = MyFlowerPotsDate?.parseCalendarDay?.(new Date()) || new Date();
                     const startDate = getScheduleStartDate(schedule);
                     const elapsedDays = getCalendarDayDiff(startDate, today);
-                    const daysUntilDue = intervalDays - elapsedDays;
+                    const resumeDate = MyFlowerPotsDate.parseCalendarDay(schedule?.resume_date);
+                    const lastCare = schedule?.scheduleLastCare ?? schedule?.schedule_last_care;
+                    const delayActive = resumeDate && resumeDate > today && (!lastCare || lastCare < schedule.ignored_on);
+                    const daysUntilDue = delayActive
+                        ? Math.max(intervalDays - elapsedDays, getCalendarDayDiff(today, resumeDate))
+                        : intervalDays - elapsedDays;
                     const overdueDays = Math.max(0, Math.abs(daysUntilDue));
                     const remainingRatio = daysUntilDue > 0 ? Math.min(1, daysUntilDue / intervalDays) : 0;
                     const isPaused = !schedule?.enabled;

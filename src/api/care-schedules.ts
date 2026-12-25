@@ -86,14 +86,16 @@ function getSqlTimeZoneModifier(env: any): string {
     }
 }
 
-export async function getPotCareSchedulesWithLastCare(env: any, potId: string): Promise<any[]> {
+export async function getPotCareSchedulesWithLastCare(env: any, potId: string, userId: string): Promise<any[]> {
     const { results } = await env.DB.prepare(`
     WITH schedule_rows AS (
       SELECT
         cs.*,
+        pref.reset_date, pref.resume_date, pref.ignored_on,
         ${SCHEDULE_KIND_SQL} AS schedule_kind,
         lower(trim(COALESCE(cs.custom_action, ''))) AS custom_action_l
       FROM care_schedules cs
+      LEFT JOIN care_reminder_preferences pref ON pref.schedule_id = cs.id AND pref.user_id = ?
       WHERE cs.pot_id = ?
     ),
     record_rows AS (
@@ -123,7 +125,7 @@ export async function getPotCareSchedulesWithLastCare(env: any, potId: string): 
       ) AS schedule_last_care
     FROM schedule_rows sr
     ORDER BY sr.care_type ASC
-  `).bind(potId, potId).all();
+  `).bind(userId, potId, potId).all();
 
     return (results || []) as any[];
 }
@@ -144,6 +146,10 @@ export async function handleCareSchedulesRequest(
 
     if (request.method === 'GET' && path === '/api/care-schedules/reminders') {
         return handleGetReminders(env, userId);
+    }
+
+    if (request.method === 'POST' && path === '/api/care-schedules/reminders/ignore') {
+        return handleIgnoreReminders(request, env, userId);
     }
 
     const potMatch = path.match(/^\/api\/care-schedules\/pot\/([^/]+)$/);
@@ -190,7 +196,7 @@ async function handleGetSchedulesByPot(env: any, userId: string, potId: string):
         return errorResponse('Pot not found or access denied', 404);
     }
 
-    const results = await getPotCareSchedulesWithLastCare(env, potId);
+    const results = await getPotCareSchedulesWithLastCare(env, potId, userId);
     return jsonResponse({
         success: true,
         data: results
@@ -206,12 +212,63 @@ async function handleGetReminders(env: any, userId: string): Promise<Response> {
     });
 }
 
-export async function getCareRemindersData(env: any, userId: string): Promise<any[]> {
+async function handleIgnoreReminders(request: Request, env: any, userId: string): Promise<Response> {
+    const body = await request.json<any>().catch(() => null);
     const today = getAnalyticsDateString(env);
-    const createdAtDateModifier = getSqlTimeZoneModifier(env);
-    const { results } = await env.DB.prepare(`
+    if (body?.mode === 'undo') {
+        if (typeof body.operationId !== 'string' || !body.operationId) return errorResponse('无效的操作', 400);
+        const result = await env.DB.prepare(`
+            UPDATE care_reminder_preferences
+            SET reset_date = previous_reset_date, previous_reset_date = NULL,
+                resume_date = NULL, ignored_on = NULL, operation_id = NULL
+            WHERE user_id = ? AND operation_id = ?
+        `).bind(userId, body.operationId).run();
+        if (!result.meta.changes) return errorResponse('该操作已失效', 409);
+        return handleGetReminders(env, userId);
+    }
+
+    const ids = body?.scheduleIds;
+    if (!Array.isArray(ids) || !ids.length || !ids.every(id => Number.isSafeInteger(id) && id > 0)
+        || new Set(ids).size !== ids.length) return errorResponse('请选择有效的养护提醒', 400);
+
+    let resumeDate: string | null = null;
+    if (body.mode === 'custom') {
+        const date = body.date;
+        if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date <= today
+            || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+            return errorResponse('请选择今天之后的有效日期', 400);
+        }
+        resumeDate = date;
+    } else if ([1, 3, 7].includes(body.mode)) {
+        resumeDate = getAnalyticsDateString(env, body.mode);
+    } else if (body.mode !== 'skip') {
+        return errorResponse('无效的忽略方式', 400);
+    }
+
+    const operationId = crypto.randomUUID();
+    // Check the entire selection in the write statement so concurrent clients cannot overwrite a delay.
+    const result = await env.DB.prepare(`
+        ${DUE_REMINDERS_SQL},
+        selected AS (SELECT value AS id FROM json_each(?))
+        INSERT INTO care_reminder_preferences
+            (user_id, schedule_id, reset_date, resume_date, ignored_on, operation_id)
+        SELECT ?, id, ?, ?, ?, ? FROM selected
+        WHERE (SELECT COUNT(*) FROM due_reminders JOIN selected ON selected.id = due_reminders.schedule_id) = ?
+        ON CONFLICT(user_id, schedule_id) DO UPDATE SET
+            previous_reset_date = reset_date,
+            reset_date = COALESCE(excluded.reset_date, reset_date),
+            resume_date = excluded.resume_date, ignored_on = excluded.ignored_on,
+            operation_id = excluded.operation_id
+    `).bind(...dueReminderParams(env, userId, today), JSON.stringify(ids),
+        userId, body.mode === 'skip' ? today : null, resumeDate, today, operationId, ids.length).run();
+    if (!result.meta.changes) return errorResponse('提醒已变化，请刷新后重试', 409);
+    return jsonResponse({ success: true, operationId });
+}
+
+const DUE_REMINDERS_SQL = `
     WITH schedule_base AS (
       SELECT
+        pref.reset_date, pref.resume_date, pref.ignored_on,
         cs.id AS schedule_id,
         cs.care_type,
         cs.interval_days,
@@ -224,6 +281,7 @@ export async function getCareRemindersData(env: any, userId: string): Promise<an
         lower(trim(COALESCE(cs.custom_action, ''))) AS custom_action_l
       FROM care_schedules cs
       JOIN pots p ON cs.pot_id = p.id
+      LEFT JOIN care_reminder_preferences pref ON pref.schedule_id = cs.id AND pref.user_id = ?
       WHERE (p.user_id = ? OR p.id IN (SELECT pot_id FROM pot_collaborators WHERE user_id = ?))
         AND cs.enabled = 1
         AND COALESCE(p.status, 'active') = 'active'
@@ -265,31 +323,35 @@ export async function getCareRemindersData(env: any, userId: string): Promise<an
         pot_name,
         pot_image,
         schedule_last_care,
-        COALESCE(
+        MAX(COALESCE(reset_date, ''), COALESCE(
           date(NULLIF(schedule_last_care, '')),
           date(NULLIF(created_at, ''), ?),
           date(?)
-        ) AS reminder_start_date
+        )) AS reminder_start_date
       FROM schedule_with_last
-    )
-    SELECT
-      schedule_id,
-      care_type,
-      interval_days,
-      custom_action,
-      pot_id,
-      pot_name,
-      pot_image,
-      schedule_last_care,
-      reminder_start_date,
-      julianday(date(?)) - julianday(reminder_start_date) AS days_since_care
-    FROM due_schedules
-    WHERE julianday(date(?)) - julianday(reminder_start_date) >= interval_days
+      WHERE resume_date IS NULL OR resume_date <= ? OR schedule_last_care >= ignored_on
+    ),
+    due_reminders AS (
+      SELECT *, julianday(date(?)) - julianday(reminder_start_date) AS days_since_care
+      FROM due_schedules
+      WHERE julianday(date(?)) - julianday(reminder_start_date) >= interval_days
+    )`;
+
+function dueReminderParams(env: any, userId: string, today: string) {
+    return [userId, userId, userId, getSqlTimeZoneModifier(env), today, today, today, today];
+}
+
+export async function getCareRemindersData(env: any, userId: string): Promise<any[]> {
+    const today = getAnalyticsDateString(env);
+    const { results } = await env.DB.prepare(`
+    ${DUE_REMINDERS_SQL}
+    SELECT * FROM due_reminders
     ORDER BY days_since_care DESC
-  `).bind(userId, userId, createdAtDateModifier, today, today, today).all();
+  `).bind(...dueReminderParams(env, userId, today)).all();
 
     return (results || []).map((r: any) => ({
         scheduleId: r.schedule_id,
+        today,
         potId: r.pot_id,
         potName: r.pot_name,
         potImage: r.pot_image,

@@ -364,6 +364,104 @@
                         order: 1000
                     };
                 };
+                const ignoreDialog = ref(null);
+                const ignoreForm = reactive({
+                    tasks: [], batch: false, types: [], expanded: false, mode: null, date: '', busy: false, error: ''
+                });
+                const ignoreTypes = computed(() => {
+                    const groups = new Map();
+                    for (const task of ignoreForm.tasks) {
+                        const meta = getCareReminderFilterMeta(task);
+                        if (!groups.has(meta.value)) groups.set(meta.value, { ...meta, label: meta.label.replace(/^待/, ''), tasks: [] });
+                        groups.get(meta.value).tasks.push(task);
+                    }
+                    return [...groups.values()].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'zh-Hans-CN'));
+                });
+                const selectedReminders = computed(() => ignoreTypes.value
+                    .filter(type => ignoreForm.types.includes(type.value)).flatMap(type => type.tasks));
+                const selectedPotCount = computed(() => new Set(selectedReminders.value.map(task => task.potId)).size);
+                const reminderDateAfter = (days) => {
+                    const date = new Date(ignoreForm.tasks[0]?.today || MyFlowerPotsDate.getLocalDateString());
+                    date.setUTCDate(date.getUTCDate() + Number(days));
+                    return date;
+                };
+                const tomorrow = computed(() => reminderDateAfter(1).toISOString().slice(0, 10));
+                const reminderDateLabel = (days) => {
+                    const date = reminderDateAfter(days);
+                    return (date.getUTCMonth() + 1) + '月' + date.getUTCDate() + '日';
+                };
+                const ignoreOptions = computed(() => {
+                    const intervals = new Set(selectedReminders.value.map(task => task.intervalDays));
+                    const skipDays = intervals.size === 1 ? selectedReminders.value[0].intervalDays : null;
+                    return [
+                        { mode: 1, icon: 'fa-sun', label: '仅忽略今天', hint: '明天' },
+                        { mode: 3, icon: 'fa-clock', label: '延后 3 天', hint: reminderDateLabel(3) },
+                        { mode: 7, icon: 'fa-clock', label: '延后 7 天', hint: reminderDateLabel(7) },
+                        { mode: 'skip', icon: 'fa-history', label: '跳过本次',
+                            hint: skipDays ? reminderDateLabel(skipDays) : '',
+                            description: skipDays ? '从今天起重新计时，周期 ' + skipDays + ' 天' : '按各自养护周期重新计时' },
+                        { mode: 'custom', icon: 'fa-edit', label: '自定义日期' }
+                    ];
+                });
+                const canIgnore = computed(() => !ignoreForm.busy && selectedReminders.value.length && ignoreForm.mode
+                    && (ignoreForm.mode !== 'custom' || ignoreForm.date >= tomorrow.value));
+                const toggleAllTypes = (checked) => {
+                    ignoreForm.types = checked ? ignoreTypes.value.map(type => type.value) : [];
+                };
+                const openIgnore = async (task) => {
+                    if (ignoreForm.busy) return;
+                    Object.assign(ignoreForm, { tasks: task ? [task] : [...careReminders.value], batch: !task,
+                        mode: null, date: '', expanded: false, error: '' });
+                    toggleAllTypes(true);
+                    await nextTick();
+                    ignoreDialog.value.showModal();
+                };
+                const ignoreNotice = ref(null);
+                let ignoreTimer;
+                const submitIgnore = async () => {
+                    if (!canIgnore.value) return;
+                    const scheduleIds = selectedReminders.value.map(task => task.scheduleId);
+                    ignoreForm.busy = true;
+                    ignoreForm.error = '';
+                    try {
+                        const { operationId } = await apiClient.ignoreCareReminders({
+                            scheduleIds, mode: ignoreForm.mode, date: ignoreForm.date
+                        });
+                        const hidden = new Set(scheduleIds);
+                        careReminders.value = careReminders.value.filter(task => !hidden.has(task.scheduleId));
+                        ignoreDialog.value.close();
+                        clearTimeout(ignoreTimer);
+                        ignoreNotice.value = { operationId, text: '已忽略 ' + scheduleIds.length + ' 项提醒' };
+                        ignoreTimer = setTimeout(() => { ignoreNotice.value = null; }, 8000);
+                    } catch (error) {
+                        ignoreForm.error = error.message || '忽略失败，请重试';
+                    } finally {
+                        ignoreForm.busy = false;
+                    }
+                };
+                const chooseIgnoreMode = (mode) => {
+                    if (ignoreForm.busy || !selectedReminders.value.length) return;
+                    ignoreForm.mode = mode;
+                    ignoreForm.expanded = false;
+                    ignoreForm.error = '';
+                    if (mode !== 'custom') submitIgnore();
+                };
+                const undoIgnore = async () => {
+                    if (ignoreForm.busy || !ignoreNotice.value) return;
+                    ignoreForm.busy = true;
+                    clearTimeout(ignoreTimer);
+                    try {
+                        const result = await apiClient.ignoreCareReminders({ mode: 'undo', operationId: ignoreNotice.value.operationId });
+                        if (activePotStatus.value === 'active') careReminders.value = result.data;
+                        ignoreNotice.value = null;
+                    } catch (error) {
+                        ignoreNotice.value.text = error.message || '撤销失败，请重试';
+                        ignoreTimer = setTimeout(() => { ignoreNotice.value = null; }, 8000);
+                    } finally {
+                        ignoreForm.busy = false;
+                    }
+                };
+
                 const dueCarePotIds = computed(() => new Set(careReminders.value.map(item => String(item.potId))));
                 const potDueTypeIconsMap = computed(() => {
                     const grouped = new Map();
@@ -544,6 +642,7 @@
                     'bg-green-50 border-green-100 text-green-700': entryNotice.tone === 'success'
                 }));
                 const hasOverlayModalOpen = computed(() =>
+                    ignoreForm.tasks.length > 0 ||
                     isOverlayClosing.value ||
                     showLoginModal.value ||
                     showRegisterModal.value ||
@@ -2856,6 +2955,7 @@
                 });
 
 	                onUnmounted(() => {
+                        clearTimeout(ignoreTimer);
 	                    window.removeEventListener('scroll', handleHomeScroll);
 	                    setAuthModalBodyLock(false);
 	                    destroySortable();
@@ -2867,6 +2967,8 @@
                     getPotStatusTabButtonClass, getPotStatusTabFillStyle, getPotStatusTabTextClass,
                     handlePotStatusSwipeStart, handlePotStatusSwipeMove, handlePotStatusSwipeEnd, handlePotStatusSwipeCancel,
                     emptyStateTitle, emptyStateMessage,
+                    ignoreDialog, ignoreForm, ignoreOptions, ignoreTypes, selectedReminders, selectedPotCount, tomorrow,
+                    canIgnore, toggleAllTypes, openIgnore, chooseIgnoreMode, submitIgnore, ignoreNotice, undoIgnore,
                     user, isLoggedIn, userDisplayName, navUserDisplayName, careReminders, isCareRemindersLoading, hasTopReminderBlock, groupedReminders, navSeasonalReminder, showRemindersExpanded, potDueTypeIconsMap,
                     ownedPots, collaborativePots, viewerPots, batchManageablePots,
                     isEditMode, potsGrid, showUserMenu, showLoginModal, showRegisterModal, showForgotPasswordModal, isAuthLoading,

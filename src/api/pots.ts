@@ -1267,10 +1267,6 @@ async function getPotStatsForBundle(env: any, potId: string): Promise<any> {
   };
 }
 
-async function getCareSchedulesForBundle(env: any, potId: string): Promise<any[]> {
-  return getPotCareSchedulesWithLastCare(env, potId);
-}
-
 async function getPotCommentsForBundle(env: any, potId: string): Promise<any[]> {
   const { results } = await env.DB.prepare(`
     SELECT
@@ -1394,7 +1390,7 @@ async function handleGetPotDetailBundle(path: string, env: any, token: string | 
       getTimelinesForBundle(env, potId),
       getPotStatsForBundle(env, potId),
       getPotCommentsForBundle(env, potId),
-      canManage && isActive ? getCareSchedulesForBundle(env, potId) : Promise.resolve([])
+      canManage && isActive ? getPotCareSchedulesWithLastCare(env, potId, userId) : Promise.resolve([])
     ]);
 
     return jsonResponse({

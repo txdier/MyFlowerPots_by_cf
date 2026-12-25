@@ -1,3 +1,16 @@
+        .reminder-dialog {
+            width: min(500px, 100% - 1rem);
+            max-width: none;
+            overflow: hidden;
+            max-height: calc(100dvh - 2rem - env(safe-area-inset-bottom));
+            margin: auto auto calc(.5rem + env(safe-area-inset-bottom));
+            padding: 0;
+            accent-color: #16a34a;
+        }
+
+        .reminder-dialog::backdrop { background: rgb(0 0 0 / 60%); }
+        body:has(.reminder-dialog[open]) { overflow: hidden; }
+
         [v-cloak] {
             display: none !important;
         }
