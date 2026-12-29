@@ -1100,12 +1100,23 @@
 
                     applyAuthIntent(nav?.readAppIntent?.() || {});
 
-                    await checkLoginStatus();
+                    const login = checkLoginStatus();
+                    // 邀请可能改变可见列表，令牌续期也应先完成。
+                    const initialUserId = apiClient.userId;
+                    const initialStatus = activePotStatus.value;
+                    const firstPage = !batchInviteToken.value && initialUserId && apiClient.token && !apiClient.isTokenExpiringSoon()
+                        ? apiClient.getPots({ status: initialStatus, page: 1, limit: POT_PAGE_SIZE }).catch(() => ({ success: false }))
+                        : null;
+                    const verifiedUser = await login;
                     const handledBatchInvite = await tryHandleBatchInviteToken();
                     if (handledBatchInvite) return;
                     openAuthFromIntent();
 
-                    await fetchPots();
+                    const prefetched = firstPage && verifiedUser?.id === initialUserId ? await firstPage : null;
+                    await fetchPots({
+                        prefetched: apiClient.userId === initialUserId && activePotStatus.value === initialStatus
+                            ? prefetched : null
+                    });
                     if (careReminders.value.length > 0) {
                         setTimeout(loadSeasonalTips, 100);
                     }
@@ -1440,7 +1451,7 @@
                         if (shouldShowLoading) isLoading.value = true;
                         if (append) isLoadingMore.value = true;
                         // 不在初始化时自动 identify
-                        const res = await apiClient.getPots({ status, page, limit: POT_PAGE_SIZE });
+                        const res = options.prefetched ?? await apiClient.getPots({ status, page, limit: POT_PAGE_SIZE });
                         if (res.success) {
                             const loadedPots = (res.data || []).map(p => ({ ...p, selected: false }));
                             const existingIds = new Set(append ? pots.value.map(p => p.id) : []);

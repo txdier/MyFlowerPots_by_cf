@@ -15,6 +15,15 @@
             return;
         }
 
+        const src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        if (!document.querySelector(`script[src="${src}"]`)) {
+            const script = document.createElement('script');
+            script.src = src;
+            script.async = true;
+            script.onerror = () => script.remove();
+            document.head.appendChild(script);
+        }
+
         const startedAt = Date.now();
         const timer = window.setInterval(() => {
             if (window.turnstile?.render) {
