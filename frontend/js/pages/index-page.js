@@ -9,7 +9,6 @@
                 const showConfirm = window.MyFlowerPotsDialog.confirm;
                 const isLoading = ref(true);
                 const pots = ref([]);
-                const previewPots = ref([]);
                 let reminderRequest = 0;
                 const isPotSearchActive = ref(false);
                 const potSearchQuery = ref('');
@@ -1074,7 +1073,6 @@
                     window.addEventListener('auth:expired', (event) => {
                         pots.value = [];
                         hasMorePots.value = false;
-                        previewPots.value = [];
                         isLoggedIn.value = false;
                         user.value = null;
                         showUserMenu.value = false;
@@ -1473,7 +1471,6 @@
                     const page = append ? currentPotsPage.value + 1 : 1;
                     const cache = apiClient.previewSession();
                     const key = 'home:' + status;
-                    if (options.sameSession) previewPots.value = cache.get(key);
                     try {
                         if (shouldShowLoading) isLoading.value = true;
                         if (append) isLoadingMore.value = true;
@@ -1508,10 +1505,7 @@
                         hasMorePots.value = false;
                         if (!append) currentPotsPage.value = 1;
                     } finally {
-                        if (shouldShowLoading) {
-                            previewPots.value = [];
-                            isLoading.value = false;
-                        }
+                        if (shouldShowLoading) isLoading.value = false;
                         if (append) isLoadingMore.value = false;
                     }
                 };
@@ -3027,7 +3021,7 @@
 	                });
 
                 return {
-                    isLoading, previewPots, pots, displayedPots, isPotSearchEmpty, isBatchFilterEmpty, batchFilter, batchFilterQuery, showBatchFilterMenu, hasActiveBatchFilter, batchFilterOptions, setBatchFilter, clearBatchFilterFromMenu, searchFilter, showSearchFilterMenu, hasActiveSearchFilter, searchFilterOptions, setSearchFilter, clearSearchFilterFromMenu, toggleSearchFilterMenu, isPotSearchActive, potSearchQuery, potSearchInput, hasPotSearchQuery, openPotSearch, closePotSearch, clearPotSearch,
+                    isLoading, pots, displayedPots, isPotSearchEmpty, isBatchFilterEmpty, batchFilter, batchFilterQuery, showBatchFilterMenu, hasActiveBatchFilter, batchFilterOptions, setBatchFilter, clearBatchFilterFromMenu, searchFilter, showSearchFilterMenu, hasActiveSearchFilter, searchFilterOptions, setSearchFilter, clearSearchFilterFromMenu, toggleSearchFilterMenu, isPotSearchActive, potSearchQuery, potSearchInput, hasPotSearchQuery, openPotSearch, closePotSearch, clearPotSearch,
                     isLoadingMore, hasMorePots, loadMorePots, activePotStatus, potStatusTabs, potStatusCounts, showPotStatusSwitch, setPotStatus,
                     getPotStatusTabButtonClass, getPotStatusTabFillStyle, getPotStatusTabTextClass,
                     handlePotStatusSwipeStart, handlePotStatusSwipeMove, handlePotStatusSwipeEnd, handlePotStatusSwipeCancel,

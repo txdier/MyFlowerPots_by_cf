@@ -64,7 +64,7 @@
     </script>
     <script src="js/pot-common.min.js?v=d359e812a640" defer></script>
     <script src="js/batch-actions-utils.js?v=af9a5cfbab57" defer></script>
-    <script src="js/pages/index-page.min.js?v=f43da2142a49" defer></script>
+    <script src="js/pages/index-page.min.js?v=2c6dc5279a83" defer></script>
     <meta name="google-site-verification" content="iL2IHNd1UqW26DnjsPSya3hIf5bOUM0Z0Miq0QIKY_U" />
     <script type="application/ld+json">
     {
@@ -464,22 +464,7 @@
             'home-pots-main--with-bottom-action': pots.length > 0 && (activePotStatus === 'active' || isEditMode)
         }" @touchstart="handlePotStatusSwipeStart" @touchmove="handlePotStatusSwipeMove"
             @touchend="handlePotStatusSwipeEnd" @touchcancel="handlePotStatusSwipeCancel">
-            <section v-if="isLoading && previewPots.length" aria-busy="true" class="grid grid-cols-1 gap-4">
-                <div v-for="(item, index) in previewPots" :key="item.id" role="link" tabindex="0"
-                    @click="goToPotDetail(item.id)" @keydown.enter="goToPotDetail(item.id)"
-                    class="home-pot-card-front bg-white flex h-32 rounded-xl shadow-sm">
-                    <div class="home-pot-image shrink-0">
-                        <img :src="imgUrl(item.image_url, 128, 128) || 'assets/images/icons/icons-default-pot.png'"
-                            :loading="index < 4 ? 'eager' : 'lazy'" class="w-full h-full object-cover rounded-xl" alt="">
-                    </div>
-                    <div class="home-pot-info flex-1 min-w-0">
-                        <h3 class="font-bold text-gray-800 truncate">{{ item.name }}</h3>
-                        <p class="text-sm text-gray-400">{{ item.plant_type }}</p>
-                        <p class="text-xs text-gray-400">正在同步…</p>
-                    </div>
-                </div>
-            </section>
-            <div v-else-if="isLoading" class="flex flex-col items-center justify-center py-20">
+            <div v-if="isLoading" class="flex flex-col items-center justify-center py-20">
                 <div class="spinner mb-4"></div>
                 <p class="text-gray-400 text-sm">正在搬运您的花盆...</p>
             </div>
