@@ -113,6 +113,7 @@ const needsFrontendAssetCheck = files.some((file) =>
     "frontend/js/api-client.js",
     "frontend/js/api-client.min.js",
     "frontend/js/pages/index-page.js",
+    "frontend/js/home-navigation.js",
     "frontend/js/pages/index-page.min.js",
     "frontend/js/pages/pot-detail-page.js",
     "frontend/js/pages/pot-detail-page.min.js",

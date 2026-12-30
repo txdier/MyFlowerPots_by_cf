@@ -22,7 +22,7 @@ const jsBuilds = [
     output: "frontend/js/api-client.min.js",
   },
   {
-    input: "frontend/js/pages/index-page.js",
+    input: ["home-navigation", "pages/index-page"],
     output: "frontend/js/pages/index-page.min.js",
   },
   {

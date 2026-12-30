@@ -64,7 +64,7 @@
     </script>
     <script src="js/pot-common.min.js?v=5b2564c82610" defer></script>
     <script src="js/batch-actions-utils.js?v=af9a5cfbab57" defer></script>
-    <script src="js/pages/index-page.min.js?v=bcc88a9dbc25" defer></script>
+    <script src="js/pages/index-page.min.js?v=0d5de4033e18" defer></script>
     <meta name="google-site-verification" content="iL2IHNd1UqW26DnjsPSya3hIf5bOUM0Z0Miq0QIKY_U" />
     <script type="application/ld+json">
     {
@@ -509,7 +509,7 @@
             <!-- 花盆列表 -->
             <div v-else class="space-y-6">
                 <section v-if="displayedPots.length > 0">
-                    <div ref="potsGrid" class="grid grid-cols-1 gap-4">
+                    <div ref="potsGrid" class="grid grid-cols-1 gap-4" @pointerenter="warmDetail" @focusin="warmDetail">
                         <div v-for="(pot, index) in displayedPots" :key="pot.id"
                             class="relative bg-white rounded-xl shadow-sm overflow-hidden transition-all duration-300"
                             :class="{

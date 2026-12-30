@@ -199,12 +199,18 @@ export default {
               !/^(?:(?:pots|general)\/[\w-]+|(?:timeline|care)\/[\w-]+\/[\w-]+)\/image_\d+_[a-z0-9]+\.(jpeg|png|gif|webp)$/.test(key)) {
             return new Response(null, { status: 404 });
           }
-          const object = await env.STATIC_BUCKET.get(key);
+          // Revalidate behind Access on every use without streaming an unchanged image.
+          const tag = request.headers.get('If-None-Match');
+          const object = tag
+            ? await env.STATIC_BUCKET.get(key, { onlyIf: new Headers({ 'If-None-Match': tag }) })
+            : await env.STATIC_BUCKET.get(key);
           if (!object) return new Response(null, { status: 404 });
+          const cacheHeaders = { 'Cache-Control': 'private, no-cache', ETag: object.httpEtag };
+          if (!('body' in object)) return new Response(null, { status: 304, headers: cacheHeaders });
           return new Response(request.method === 'HEAD' ? null : object.body, {
             headers: {
               'Content-Type': object.httpMetadata?.contentType || 'application/octet-stream',
-              'Cache-Control': 'private, no-store',
+              ...cacheHeaders,
               'Content-Security-Policy': "default-src 'none'",
               'X-Content-Type-Options': 'nosniff',
             },

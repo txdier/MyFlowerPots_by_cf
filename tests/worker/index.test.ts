@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { env as bindings } from 'cloudflare:workers';
 import worker from '../../src/index';
 
 function createExecutionContext() {
@@ -18,7 +19,7 @@ function createAssetsResponse(html = '<!DOCTYPE html><html><head></head><body>ok
 describe('worker entrypoint', () => {
   it('serves only generated staging images on the configured host', async () => {
     const origin = 'https://test.app.kaside365.com';
-    const get = vi.fn(async () => ({ body: 'test image', httpMetadata: { contentType: 'image/png' } }));
+    const get = vi.fn(async () => ({ body: 'test image', httpEtag: '"test"', httpMetadata: { contentType: 'image/png' } }));
     const env = { APP_ENV: 'staging', APP_BASE_URL: origin, STATIC_BUCKET: { get } };
     const fetchImage = (key: string, host = origin) => worker.fetch(
       new Request(host + '/api/staging-media/' + key), env, createExecutionContext());
@@ -31,6 +32,28 @@ describe('worker entrypoint', () => {
     expect(response.headers.get('Content-Type')).toBe('image/png');
     expect(response.headers.get('Cache-Control')).toContain('private');
     expect(await response.text()).toBe('test image');
+  });
+
+  it('revalidates staging photos against R2 and never reuses deleted content', async () => {
+    const origin = 'https://test.app.kaside365.com';
+    const bucket = (bindings as any).STATIC_BUCKET;
+    const env = { APP_ENV: 'staging', APP_BASE_URL: origin, STATIC_BUCKET: bucket };
+    const key = 'pots/owner/image_12345_abc.jpeg';
+    const read = (etag?: string) => worker.fetch(new Request(origin + '/api/staging-media/' + key, {
+      headers: etag ? { 'If-None-Match': etag } : {},
+    }), env, createExecutionContext());
+    await bucket.put(key, 'first');
+    const first = await read();
+    const tag = first.headers.get('etag')!;
+    expect(await first.text()).toBe('first');
+    expect(first.headers.get('cache-control')).toBe('private, no-cache');
+    const unchanged = await read(tag);
+    expect(unchanged.status).toBe(304);
+    expect(unchanged.body).toBeNull();
+    await bucket.put(key, 'updated');
+    expect(await (await read(tag)).text()).toBe('updated');
+    await bucket.delete(key);
+    expect((await read(tag)).status).toBe(404);
   });
 
   it('responds to CORS preflight requests', async () => {

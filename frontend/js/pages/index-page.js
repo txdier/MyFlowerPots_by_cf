@@ -4,6 +4,7 @@
             setup() {
                 const formUtils = window.MyFlowerPotsFormUtils;
                 const nav = window.MyFlowerPotsNavigation;
+                const homeNavigation = window.homeNavigation;
                 const batchActions = window.MyFlowerPotsBatchActions;
                 const showAlert = window.MyFlowerPotsDialog.alert;
                 const showConfirm = window.MyFlowerPotsDialog.confirm;
@@ -1083,13 +1084,15 @@
                     const login = checkLoginStatus();
                     // 邀请可能改变可见列表，令牌续期也应先完成。
                     const initialUserId = apiClient.userId;
+                    const restore = !batchInviteToken.value && homeNavigation.readReturn(initialUserId);
+                    if (restore) activePotStatus.value = restore.status;
                     const initialStatus = activePotStatus.value;
                     const initialToken = apiClient.token;
                     const sameSession = () => initialUserId === apiClient.userId && initialToken === apiClient.token
                         && initialUserId === window.authStorage?.getUserId() && initialToken === window.authStorage?.getToken();
                     // A fresh authenticated list can render before counts and reminders finish.
                     const firstPage = !batchInviteToken.value && initialUserId && initialToken && !apiClient.isTokenExpiringSoon()
-                        ? fetchPots({ status: initialStatus, sameSession })
+                        ? fetchPots({ status: initialStatus, sameSession, restorePages: restore?.pages })
                         : null;
                     const verifiedUser = await login;
                     const handledBatchInvite = await tryHandleBatchInviteToken();
@@ -1097,7 +1100,7 @@
                     openAuthFromIntent();
 
                     if (!firstPage) {
-                        await fetchPots();
+                        await fetchPots({ restorePages: restore?.pages });
                     } else {
                         await firstPage;
                         if (apiClient.userId === initialUserId && window.authStorage?.getUserId() !== initialUserId) {
@@ -1107,8 +1110,12 @@
                         if (!sameSession() && apiClient.userId === initialUserId && verifiedUser?.id === initialUserId
                             && window.authStorage?.getToken() === apiClient.token && activePotStatus.value === initialStatus) {
                             // The client renewed the token while startup was in progress.
-                            await fetchPots({ status: initialStatus });
+                            await fetchPots({ status: initialStatus, restorePages: restore?.pages });
                         }
+                    }
+                    if (restore && sameSession() && activePotStatus.value === initialStatus && window.scrollY === 0) {
+                        await nextTick();
+                        window.scrollTo(0, restore.y);
                     }
                     if (careReminders.value.length > 0) {
                         setTimeout(loadSeasonalTips, 100);
@@ -1452,7 +1459,11 @@
                         if (shouldShowLoading) isLoading.value = true;
                         if (append) isLoadingMore.value = true;
                         // 不在初始化时自动 identify
-                        const res = await apiClient.getPots({ status, page, limit: POT_PAGE_SIZE, revalidate: !!options.sameSession || options.revalidate });
+                        const res = options.restorePages > 1 && apiClient.userId
+                            ? await homeNavigation.refreshPages(apiClient, status, options.restorePages, POT_PAGE_SIZE,
+                                () => status === activePotStatus.value && (!options.sameSession || options.sameSession()))
+                            : await apiClient.getPots({ status, page, limit: POT_PAGE_SIZE, revalidate: !!options.sameSession || options.revalidate });
+                        if (!res) return;
                         if (options.sameSession && (!options.sameSession() || status !== activePotStatus.value)) return;
                         if (res.success) {
                             const loadedPots = (res.data || []).map(p => ({ ...p, selected: false }));
@@ -1463,7 +1474,8 @@
                             pots.value = (status === 'active' || status === 'archived')
                                 ? applyStoredPotOrder(nextPots, status)
                                 : nextPots;
-                            if (!append) cache.put(key, pots.value);
+                            if (!append) cache.put(key, pots.value.slice(0, POT_PAGE_SIZE));
+                            if (pots.value.length) homeNavigation.scheduleDetail();
                             currentPotsPage.value = Number(res.page || page);
                             hasMorePots.value = !!res.hasMore;
                             if (status === 'active') {
@@ -1479,6 +1491,7 @@
                             }
                         }
                     } catch (e) {
+                        if (options.revalidate && !shouldShowLoading) return;
                         hasMorePots.value = false;
                         if (!append) currentPotsPage.value = 1;
                     } finally {
@@ -1784,6 +1797,7 @@
                 const goToPotDetail = (potId, options = {}) => {
                     const pot = pots.value.find(item => item.id === potId);
                     markPotActivityReadBeforeOpen(pot);
+                    homeNavigation.remember(apiClient.userId, activePotStatus.value, currentPotsPage.value);
                     const params = new URLSearchParams({ id: String(potId) });
                     if (options.openSection) params.set('openSection', String(options.openSection));
                     if (options.careTab) params.set('careTab', String(options.careTab));
@@ -2982,14 +2996,14 @@
                         }
                         if (isEditMode.value) return;
                         const status = activePotStatus.value;
-                        const previousPage = currentPotsPage.value;
+                        const previous = pots.value;
+                        const userId = apiClient.userId;
                         void checkLoginStatus();
-                        await fetchPots({ status, revalidate: true, blocking: false });
-                        while (status === activePotStatus.value && hasMorePots.value && currentPotsPage.value < previousPage && !isLoadingMore.value) {
-                            const before = currentPotsPage.value;
-                            await loadMorePots();
-                            if (before === currentPotsPage.value) break;
-                        }
+                        await fetchPots({
+                            status, revalidate: true, blocking: false, restorePages: currentPotsPage.value,
+                            sameSession: () => !isEditMode.value && pots.value === previous && apiClient.userId === userId &&
+                                userId === window.authStorage.getUserId() && apiClient.token === window.authStorage.getToken()
+                        });
                     });
                     window.addEventListener('scroll', handleHomeScroll, { passive: true });
                 });
@@ -3001,6 +3015,7 @@
 	                });
 
                 return {
+                    warmDetail: homeNavigation.warmDetail,
                     isLoading, pots, displayedPots, isPotSearchEmpty, isBatchFilterEmpty, batchFilter, batchFilterQuery, showBatchFilterMenu, hasActiveBatchFilter, batchFilterOptions, setBatchFilter, clearBatchFilterFromMenu, searchFilter, showSearchFilterMenu, hasActiveSearchFilter, searchFilterOptions, setSearchFilter, clearSearchFilterFromMenu, toggleSearchFilterMenu, isPotSearchActive, potSearchQuery, potSearchInput, hasPotSearchQuery, openPotSearch, closePotSearch, clearPotSearch,
                     isLoadingMore, hasMorePots, loadMorePots, activePotStatus, potStatusTabs, potStatusCounts, showPotStatusSwitch, setPotStatus,
                     getPotStatusTabButtonClass, getPotStatusTabFillStyle, getPotStatusTabTextClass,

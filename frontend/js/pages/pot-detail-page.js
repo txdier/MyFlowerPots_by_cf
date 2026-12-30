@@ -264,7 +264,7 @@
                         pot.value.user_id === currentUser.value.id;
                 });
                 const isArchived = computed(() => MyFlowerPotsPotPermissions.isArchivedPot(pot.value));
-                const isReadOnly = computed(() => !!(isArchived.value || (!!shareToken.value && !isOwner.value && !viewerIsCollaborator.value) || pot.value?.is_viewer || viewerIsViewer.value));
+                const isReadOnly = computed(() => !!(isLoading.value || isArchived.value || (!!shareToken.value && !isOwner.value && !viewerIsCollaborator.value) || pot.value?.is_viewer || viewerIsViewer.value));
                 const isPublicVisitor = computed(() => !!shareToken.value && !currentUser.value);
                 const canShowCareSchedules = computed(() => !!(
                     pot.value &&
@@ -877,6 +877,7 @@
                             ]);
                             applyCurrentUserProfile(userRes);
                         } else if (potId.value) {
+                            const account = apiClient.userId;
                             const cache = apiClient.previewSession();
                             previewPot.value = cache.get('detail:' + potId.value)[0]
                                 || cache.get('home:active').concat(cache.get('home:archived')).find(item => item.id === potId.value);
@@ -884,6 +885,7 @@
                                 userProfilePromise,
                                 loadPotDetailWithPublicFallback()
                             ]);
+                            if (!shareToken.value) assertDetailAccount(account);
                             applyCurrentUserProfile(userRes);
                         } else {
                             isLoading.value = false;
@@ -924,9 +926,22 @@
                     document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', title);
                 };
 
+                const assertDetailAccount = (account) => {
+                    if (account !== apiClient.userId || account !== window.authStorage.getUserId() ||
+                        apiClient.token !== window.authStorage.getToken()) {
+                        previewPot.value = null;
+                        pot.value = null;
+                        throw new Error('登录状态已变化，请刷新后重试。');
+                    }
+                };
+
                 const loadPotDetail = async () => {
                     const cache = apiClient.previewSession();
-                    const res = await apiClient.getPotDetail(potId.value);
+                    const requestedId = potId.value;
+                    const account = apiClient.userId;
+                    const res = await apiClient.getPotDetail(requestedId);
+                    if (requestedId !== potId.value) return;
+                    assertDetailAccount(account);
                     if (res.success) {
                         pot.value = res.data;
                         cache.put('detail:' + pot.value.id, [pot.value]);
@@ -3198,7 +3213,7 @@
 
                 const imgUrl = MyFlowerPotsMedia.imgUrl;
                 const heroImageSrc = computed(() => {
-                    const source = isLoading.value ? previewPot.value : pot.value;
+                    const source = pot.value || previewPot.value;
                     return imgUrl(source?.image_url, 800, 512) || fallbackPotImage;
                 });
 

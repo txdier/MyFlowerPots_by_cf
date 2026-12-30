@@ -35,7 +35,7 @@
     <script src="js/api-client.min.js?v=aad4fbb51c81" defer></script>
     <script src="js/pot-common.min.js?v=5b2564c82610" defer></script>
     <script src="js/pot-detail-tools.min.js?v=fc3e8b9af12a" defer></script>
-    <script src="js/pages/pot-detail-page.min.js?v=436c376c59a6" defer></script>
+    <script src="js/pages/pot-detail-page.min.js?v=fd5dbd60370e" defer></script>
     <script>
         (() => {
             const loadDiagnostics = () => {
@@ -151,7 +151,7 @@
                 <div id="section-overview" class="bg-white rounded-3xl shadow-sm overflow-hidden border border-gray-50">
                     <div class="relative h-56 md:h-72">
                         <div class="absolute inset-0 bg-gray-100" :class="{ 'animate-pulse': !heroImageLoaded }"></div>
-                        <img v-if="!isLoading || previewPot?.image_url" :src="heroImageSrc" decoding="async" fetchpriority="high"
+                        <img v-if="pot || previewPot?.image_url" :src="heroImageSrc" decoding="async" fetchpriority="high"
                             class="absolute inset-0 block w-full h-full object-cover transition-opacity duration-300"
                             :class="heroImageLoaded ? 'opacity-100' : 'opacity-0'" @load="handleHeroImageLoad"
                             @error="handleHeroImageError">
@@ -173,7 +173,8 @@
                             </div>
                         </div>
                     </div>
-                    <div v-if="isLoading" aria-label="正在加载花盆详情">
+                    <!-- Show the authorized response immediately. Actions stay inert until the profile resolves. -->
+                    <div v-if="!pot" aria-label="正在加载花盆详情">
                         <div class="p-6 space-y-4">
                             <h2 v-if="previewPot" class="text-2xl font-black text-gray-800 tracking-tight">{{ previewPot.name }}</h2>
                             <div v-else class="h-8 w-40 bg-gray-200 rounded-xl animate-pulse"></div>

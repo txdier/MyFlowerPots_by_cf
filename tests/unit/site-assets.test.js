@@ -36,6 +36,10 @@ it('publishes shared immutable assets and versions nested dependencies by final 
     expect(read('_headers').trim()).toBe('/static/*\n  Cache-Control: public, max-age=31536000, immutable');
     expect(read('manifest.json')).toContain(urls.get('assets/images/icons/pots-192.png'));
     const entry = 'js/pages/index-page.min.js';
+    for (const file of ['css/pot-detail-page.css', 'js/pot-detail-tools.min.js', 'js/pages/pot-detail-page.min.js']) {
+      expect(read(urls.get(entry))).toContain(urls.get(file));
+      expect(pages[1]).toContain(urls.get(file));
+    }
     const lazy = 'js/Sortable.min.js';
     expect(read(urls.get(entry))).toContain(urls.get(lazy));
     // Rebuild from a copy to simulate changing a lazy dependency in the next release.
