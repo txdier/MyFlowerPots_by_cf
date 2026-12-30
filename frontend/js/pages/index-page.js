@@ -1070,6 +1070,8 @@
 
                 const init = async () => {
                     window.addEventListener('auth:expired', (event) => {
+                        pots.value = [];
+                        hasMorePots.value = false;
                         isLoggedIn.value = false;
                         user.value = null;
                         showUserMenu.value = false;
@@ -1104,19 +1106,32 @@
                     // 邀请可能改变可见列表，令牌续期也应先完成。
                     const initialUserId = apiClient.userId;
                     const initialStatus = activePotStatus.value;
-                    const firstPage = !batchInviteToken.value && initialUserId && apiClient.token && !apiClient.isTokenExpiringSoon()
-                        ? apiClient.getPots({ status: initialStatus, page: 1, limit: POT_PAGE_SIZE }).catch(() => ({ success: false }))
+                    const initialToken = apiClient.token;
+                    const sameSession = () => initialUserId === apiClient.userId && initialToken === apiClient.token
+                        && initialUserId === window.authStorage?.getUserId() && initialToken === window.authStorage?.getToken();
+                    // A fresh authenticated list can render before counts and reminders finish.
+                    const firstPage = !batchInviteToken.value && initialUserId && initialToken && !apiClient.isTokenExpiringSoon()
+                        ? fetchPots({ status: initialStatus, sameSession })
                         : null;
                     const verifiedUser = await login;
                     const handledBatchInvite = await tryHandleBatchInviteToken();
                     if (handledBatchInvite) return;
                     openAuthFromIntent();
 
-                    const prefetched = firstPage && verifiedUser?.id === initialUserId ? await firstPage : null;
-                    await fetchPots({
-                        prefetched: apiClient.userId === initialUserId && activePotStatus.value === initialStatus
-                            ? prefetched : null
-                    });
+                    if (!firstPage) {
+                        await fetchPots();
+                    } else {
+                        await firstPage;
+                        if (apiClient.userId === initialUserId && window.authStorage?.getUserId() !== initialUserId) {
+                            pots.value = [];
+                            hasMorePots.value = false;
+                        }
+                        if (!sameSession() && apiClient.userId === initialUserId && verifiedUser?.id === initialUserId
+                            && window.authStorage?.getToken() === apiClient.token && activePotStatus.value === initialStatus) {
+                            // The client renewed the token while startup was in progress.
+                            await fetchPots({ status: initialStatus });
+                        }
+                    }
                     if (careReminders.value.length > 0) {
                         setTimeout(loadSeasonalTips, 100);
                     }
@@ -1178,6 +1193,8 @@
                     if (!bootstrapRefreshPromise) {
                         bootstrapRefreshPromise = apiClient.getBootstrap()
                             .then((res) => {
+                                if (userId !== apiClient.userId || userId !== window.authStorage?.getUserId()
+                                    || (res.user && res.user.id !== userId)) return null;
                                 applyBootstrapData(res);
                                 return res.user || null;
                             })
@@ -1352,7 +1369,8 @@
                             return bootUser;
                         }
                     } catch (error) {
-                        if (error?.status === 401 || error?.status === 404) {
+                        if (userId !== apiClient.userId || userId !== window.authStorage?.getUserId()) return null;
+                        if ([401, 403, 404].includes(error?.status)) {
                             const refreshed = error?.status === 401 ? await apiClient.refreshToken() : false;
                             if (refreshed) {
                                 try {
@@ -1365,6 +1383,8 @@
                                 }
                             }
                             apiClient.clearAuth();
+                            pots.value = [];
+                            hasMorePots.value = false;
                         } else {
                             console.warn('Failed to check login status:', error);
                         }
@@ -1451,7 +1471,8 @@
                         if (shouldShowLoading) isLoading.value = true;
                         if (append) isLoadingMore.value = true;
                         // 不在初始化时自动 identify
-                        const res = options.prefetched ?? await apiClient.getPots({ status, page, limit: POT_PAGE_SIZE });
+                        const res = await apiClient.getPots({ status, page, limit: POT_PAGE_SIZE, revalidate: !!options.sameSession });
+                        if (options.sameSession && (!options.sameSession() || status !== activePotStatus.value)) return;
                         if (res.success) {
                             const loadedPots = (res.data || []).map(p => ({ ...p, selected: false }));
                             const existingIds = new Set(append ? pots.value.map(p => p.id) : []);

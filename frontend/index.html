@@ -45,8 +45,23 @@
 
     <!-- 配置脚本 -->
     <script src="js/config.js?v=20260429-turnstile" defer></script>
-    <script src="js/api-client.min.js?v=reminder-ignore-1" defer></script>
-    <script src="js/pwa-diagnostics.js?v=20260508-pwa-diagnostics" defer></script>
+    <script src="js/api-client.min.js?v=phase1-1" defer></script>
+    <script>
+        (() => {
+            const loadDiagnostics = () => {
+                const script = document.createElement('script');
+                script.src = 'js/pwa-diagnostics.js?v=20260508-pwa-diagnostics';
+                document.head.appendChild(script);
+            };
+            let enabled = new URLSearchParams(location.search).has('pwaDiagnostics');
+            try { enabled ||= !!localStorage.getItem('flowerpots_pwa_diagnostics_enabled'); } catch {}
+            if (enabled) loadDiagnostics();
+            else window.addEventListener('load', () => {
+                if (window.requestIdleCallback) window.requestIdleCallback(loadDiagnostics, { timeout: 3000 });
+                else setTimeout(loadDiagnostics, 500);
+            }, { once: true });
+        })();
+    </script>
     <script src="js/media-utils.js?v=20260507-image-cache" defer></script>
     <script src="js/pot-permissions.js?v=20260421-refactor" defer></script>
     <script src="js/archive-utils.js?v=20260421-refactor" defer></script>
@@ -56,7 +71,7 @@
     <script src="js/clipboard.js?v=20260407-2" defer></script>
     <script src="js/dialog-utils.js?v=20260421-refactor" defer></script>
     <script src="js/batch-actions-utils.js?v=20260421-refactor" defer></script>
-    <script src="js/pages/index-page.min.js?v=parallel-1" defer></script>
+    <script src="js/pages/index-page.min.js?v=phase1-1" defer></script>
     <meta name="google-site-verification" content="iL2IHNd1UqW26DnjsPSya3hIf5bOUM0Z0Miq0QIKY_U" />
     <script type="application/ld+json">
     {

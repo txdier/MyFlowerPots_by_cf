@@ -600,6 +600,7 @@ class APIClient {
                 headers,
                 body: options.body ? JSON.stringify(options.body) : undefined,
                 signal: controller.signal,
+                cache: options.cache,
             });
 
             clearTimeout(timeoutId);
@@ -811,7 +812,7 @@ class APIClient {
         if (limit) params.set('limit', String(limit));
         if (this.potsCacheVersion) params.set('_v', String(this.potsCacheVersion));
         const query = params.toString() ? `?${params.toString()}` : '';
-        return this.request(`/api/pots${query}`);
+        return this.request(`/api/pots${query}`, { cache: options?.revalidate ? 'no-cache' : 'default' });
     }
 
     async getPotDetail(potId) {

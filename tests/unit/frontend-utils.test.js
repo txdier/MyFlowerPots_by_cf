@@ -567,6 +567,18 @@ describe('frontend shared utilities', () => {
     expect(Object.keys(listeners)).toContain('pagehide');
   });
 
+  it('revalidates early home data while retaining normal pagination caching', async () => {
+    const modes = [];
+    const { context } = loadApiClient(async (_url, options) => {
+      modes.push(options.cache);
+      return Response.json({ success: true, data: [] });
+    });
+    context.apiClient.setToken('test-token', 'user');
+    await context.apiClient.getPots({ page: 1, revalidate: true });
+    await context.apiClient.getPots({ page: 2 });
+    expect(modes).toEqual(['no-cache', 'default']);
+  });
+
   it('refreshes remembered auth before clearing a 401 bootstrap response', async () => {
     const refreshedPayload = btoa(JSON.stringify({ remember: true })).replace(/=/g, '');
     const refreshedToken = `header.${refreshedPayload}.signature`;

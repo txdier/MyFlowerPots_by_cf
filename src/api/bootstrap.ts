@@ -90,6 +90,7 @@ export async function handleBootstrapRequest(
   }
 
   try {
+    const started = Date.now();
     const user = await env.DB
       .prepare(`
         SELECT
@@ -105,11 +106,22 @@ export async function handleBootstrapRequest(
       return errorResponse('User not found', 404);
     }
 
+    if (user.is_disabled === 1 || user.is_disabled === true) {
+      return errorResponse('Account disabled', 403);
+    }
+
+    const timings = [`profile;dur=${Date.now() - started}`];
+    const measure = async <T>(name: string, task: () => Promise<T>): Promise<T> => {
+      const start = Date.now();
+      const result = await task();
+      timings.push(`${name};dur=${Date.now() - start}`);
+      return result;
+    };
     const adminStatus = await isAdmin(request, env, userId, user);
     const [potStatusCounts, unreadCount, careReminders, supportUnreadCount] = await Promise.all([
-      getPotStatusCounts(env, userId),
-      getUnreadCount(env, userId),
-      getCareRemindersData(env, userId),
+      measure('counts', () => getPotStatusCounts(env, userId)),
+      measure('messages', () => getUnreadCount(env, userId)),
+      measure('reminders', () => getCareRemindersData(env, userId)),
       adminStatus ? getSupportUnreadCount(env) : Promise.resolve(0)
     ]);
 
@@ -121,7 +133,7 @@ export async function handleBootstrapRequest(
       supportUnreadCount,
       careReminders,
       careReminderCount: careReminders.length
-    });
+    }, 200, { 'Server-Timing': timings.join(', ') });
   } catch (error) {
     console.error('Bootstrap request error:', error);
     return errorResponse('Failed to load bootstrap data', 500);

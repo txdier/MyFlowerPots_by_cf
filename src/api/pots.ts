@@ -127,7 +127,9 @@ async function handleGetPots(
     'Vary': 'Authorization'
   };
 
+  const listStart = Date.now();
   const buildListResponse = async (rows: any[]) => {
+    const activityStart = Date.now();
     const data = rows.slice(0, limit);
     const hasMore = rows.length > limit;
     const activityStates = await loadPotActivityStates(env, userId, data.map((pot: any) => pot.id));
@@ -150,7 +152,10 @@ async function handleGetPots(
       limit,
       hasMore,
       nextPage: hasMore ? page + 1 : null
-    }, 200, cacheHeaders);
+    }, 200, {
+      ...cacheHeaders,
+      'Server-Timing': `pots;dur=${activityStart - listStart}, activity;dur=${Date.now() - activityStart}`
+    });
   };
 
   // 列表字段：保留首页权限判断所需字段。collaborator_count 只需判断是否存在，用于自有花盆的共同照料标识。

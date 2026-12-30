@@ -199,9 +199,15 @@ export default {
       if (path.startsWith('/api/')) {
         const d1SessionContext = createD1SessionContext(request, env, path);
         const requestEnv = d1SessionContext.env;
-        const respond = async (response: Promise<Response> | Response) => (
-          appendD1Bookmark(await response, d1SessionContext)
-        );
+        const started = Date.now();
+        let authEnd = started;
+        const respond = async (response: Promise<Response> | Response) => {
+          const result = appendD1Bookmark(await response, d1SessionContext);
+          const end = Date.now();
+          const headers = new Headers(result.headers);
+          headers.append('Server-Timing', `auth;dur=${authEnd - started}, handler;dur=${end - authEnd}, total;dur=${end - started}`);
+          return new Response(result.body, { status: result.status, statusText: result.statusText, headers });
+        };
 
         const rawToken = getTokenFromHeader(request);
         let userId: string | null = null;
@@ -246,7 +252,10 @@ export default {
         }
 
         // 认证相关API
-        if (userId && await isDisabledAuthenticatedUser(requestEnv, userId)) {
+        // Bootstrap checks is_disabled on its own profile row before starting any dependent queries.
+        const disabled = userId && path !== '/api/bootstrap' && await isDisabledAuthenticatedUser(requestEnv, userId);
+        authEnd = Date.now();
+        if (disabled) {
           return respond(errorResponse('Account disabled', 403));
         }
 

@@ -734,10 +734,15 @@
                     })).filter(event => event.type);
                 };
 
+                let activityRequest = 0;
                 const markCurrentPotActivityRead = async () => {
                     if (!potId.value || shareToken.value || !apiClient.token || !apiClient.userId) return;
                     try {
-                        const res = await apiClient.markPotActivityRead(potId.value);
+                        const id = potId.value;
+                        const token = apiClient.token;
+                        const sequence = ++activityRequest;
+                        const res = await apiClient.markPotActivityRead(id);
+                        if (sequence !== activityRequest || id !== potId.value || token !== apiClient.token || shareToken.value) return;
                         unreadActivityEvents.value = normalizeUnreadActivityEvents(res?.data?.unreadEvents);
                     } catch (error) {
                         console.debug('标记花盆动态已读失败:', error);
@@ -936,7 +941,7 @@
                         pot.value = res.data;
                         syncCommentDanmakuStateFromPot();
                         syncShareMetadata();
-                        await markCurrentPotActivityRead();
+                        void markCurrentPotActivityRead();
                     }
                 };
 

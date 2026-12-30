@@ -255,6 +255,22 @@ describe('api regression: authentication and account rules', () => {
     }), 401);
   });
 
+  it('reports startup timings without losing list cache headers', async () => {
+    const user = await identifyAnonymousUser();
+    await createPot(user);
+    const boot = await api('/api/bootstrap', { token: user.token });
+    expect((await expectOk(boot)).user.id).toBe(user.userId);
+    const timings = boot.response.headers.get('server-timing') || '';
+    for (const name of ['auth', 'profile', 'counts', 'messages', 'reminders', 'handler', 'total']) {
+      expect(timings).toContain(name + ';dur=');
+    }
+    const list = await api('/api/pots', { token: user.token });
+    await expectOk(list);
+    expect(list.response.headers.get('server-timing')).toMatch(/pots;dur=\d+, activity;dur=\d+/);
+    expect(list.response.headers.get('cache-control')).toContain('private');
+    expect(list.response.headers.get('vary')).toContain('Authorization');
+  });
+
   it('covers disabled account rejection', async () => {
     const user = await registerUser('disabled');
     const existingPotId = await createPot(user, { name: 'Disabled Existing Pot' });
