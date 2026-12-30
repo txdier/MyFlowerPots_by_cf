@@ -222,8 +222,6 @@
                 if (!button) return;
                 button.disabled = true;
                 button.classList.add('opacity-70', 'cursor-wait');
-                const label = button.querySelector('span');
-                if (label) label.textContent = '正在打开...';
             };
 
             setText('title', content.title);

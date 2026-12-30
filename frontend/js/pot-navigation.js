@@ -10,23 +10,14 @@
             && ['/', '/index', '/index.html'].includes(source.pathname) && !source.search;
     } catch { /* A direct home navigation always works without storage. */ }
 
-    let notice;
     let timer;
     function reset() {
         clearTimeout(timer);
         timer = null;
-        notice?.remove();
-        notice = null;
     }
-    function begin(text) {
+    function begin() {
         if (timer != null) return false;
         timer = setTimeout(reset, 8000);
-        if (!text) return true;
-        notice = document.createElement('div');
-        notice.setAttribute('role', 'status');
-        notice.className = 'pot-navigation-status';
-        notice.textContent = text;
-        document.body.appendChild(notice);
         return true;
     }
     window.addEventListener('pageshow', reset);
@@ -38,7 +29,7 @@
             location.assign(url);
         },
         back() {
-            if (!begin('正在返回…')) return;
+            if (!begin()) return;
             if (returning) history.back();
             else location.assign('/');
         }
