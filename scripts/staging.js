@@ -57,7 +57,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const flags = ['--config', file];
   run(['deploy', '--dry-run', ...flags]);
   if (!dry) {
-    run(['r2', 'bucket', 'info', config.r2_buckets[0].bucket_name, ...flags]);
     run(['d1', 'migrations', 'apply', 'DB', '--remote', ...flags]);
     run(['deploy', ...flags]);
   }
