@@ -1806,7 +1806,7 @@
                     const params = new URLSearchParams({ id: String(potId) });
                     if (options.openSection) params.set('openSection', String(options.openSection));
                     if (options.careTab) params.set('careTab', String(options.careTab));
-                    window.potNavigation.open(`pot-detail?${params.toString()}`, '正在打开花盆…');
+                    window.potNavigation.open(`pot-detail?${params.toString()}`);
                 };
 
                 const handleLogin = async () => {
