@@ -15,7 +15,7 @@ describe('staging isolation', () => {
   });
   it('shares asset routing but keeps independent resources', () => {
     expect(config.name).not.toBe(production.name);
-    expect(config.assets).toEqual(production.assets);
+    expect(config.assets).toEqual({ ...production.assets, directory: './Temp/site' });
     expect(config.workers_dev).toBe(false);
     expect(config.preview_urls).toBe(false);
     expect(config).not.toHaveProperty('routes');

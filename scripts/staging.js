@@ -22,7 +22,7 @@ export function stagingConfig(production, databases, bindDomain = false) {
     name: 'my-flower-pots-api-staging',
     main: 'src/index.ts',
     compatibility_date: production.compatibility_date,
-    assets: production.assets,
+    assets: { ...production.assets, directory: './Temp/site' },
     placement: production.placement,
     workers_dev: false,
     preview_urls: false,

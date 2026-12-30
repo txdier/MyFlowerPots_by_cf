@@ -33,17 +33,11 @@ const jsBuilds = [
 
 const iconBuilds = [
   {
-    output: "frontend/css/icons-home.css",
-    label: "homepage",
+    output: "frontend/css/icons-shared.css",
+    label: "homepage and pot detail",
     sources: [
       "frontend/index.html",
       "frontend/js/pages/index-page.js",
-    ],
-  },
-  {
-    output: "frontend/css/icons-pot-detail.css",
-    label: "pot detail",
-    sources: [
       "frontend/pot-detail.html",
       "frontend/js/pages/pot-detail-page.js",
     ],

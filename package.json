@@ -23,9 +23,10 @@
     "build-frontend-assets": "node scripts/build-frontend-assets.js",
     "build-css": "npx tailwindcss -i ./frontend/css/tailwind-input.css -o ./frontend/css/tailwind-built.css --config tailwind.config.cjs --minify",
     "watch-css": "npx tailwindcss -i ./frontend/css/tailwind-input.css -o ./frontend/css/tailwind-built.css --config tailwind.config.cjs --watch",
-    "deploy": "npm run build-css && npm run build-frontend-assets && wrangler deploy",
-    "check:staging": "node scripts/staging.js check",
-    "deploy:staging": "npm run build-css && npm run build-frontend-assets && node scripts/staging.js deploy",
+    "build:site": "npm run build-css && npm run build-frontend-assets && node scripts/build-site.js",
+    "deploy": "npm run build:site && wrangler deploy --assets ./Temp/site",
+    "check:staging": "npm run build-css && node scripts/build-site.js && node scripts/staging.js check",
+    "deploy:staging": "npm run build:site && node scripts/staging.js deploy",
     "backup-db": "node scripts/backup-d1.js",
     "plants:generate-sql": "node scripts/generate-plants-sql.js",
     "plants:migrate-local": "node scripts/migrate-plants-to-d1.js"

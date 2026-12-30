@@ -58,7 +58,8 @@ npm run backup-db
 - `npm run watch-css`：开发时监听 Tailwind 输入文件并持续生成 CSS
 - `npm run verify`：发布前常规验证，执行 `check` 和 `test:smoke`
 - `npm run verify:full`：发布前完整验证，覆盖 check、unit/worker、smoke 和 API 回归
-- `npm run deploy`：构建 CSS 后部署 Worker；前端静态资源通过 Workers Assets 随部署发布
+- `npm run build:site` 构建完整发布目录 `Temp/site`，自动生成带内容哈希的资源地址。仅 `/static/*` 下的版本化资源缓存一年。
+- `npm run deploy` 构建发布目录并通过 Workers Assets 随 Worker 发布到生产环境。预发布使用 `npm run deploy:staging`。
 - `npm run backup-db`：运行 `scripts/backup-d1.js` 备份数据库
 
 ## 自动检查与发布
