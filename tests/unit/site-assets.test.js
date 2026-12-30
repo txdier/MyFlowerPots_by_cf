@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -16,6 +16,12 @@ it('publishes shared immutable assets and versions nested dependencies by final 
     const css = join(copy, 'css/tailwind-built.css');
     if (!existsSync(css)) writeFileSync(css, 'body{}');
     const urls = buildSite(copy, out);
+    // Cloudflare Access requires credentials even for a same-origin web manifest.
+    const manifestPages = readdirSync(out).filter(file => file.endsWith('.html') && read(file).includes('rel="manifest"'));
+    expect(manifestPages).toEqual(expect.arrayContaining(['index.html', 'pot-detail.html']));
+    for (const file of manifestPages) {
+      expect(read(file), file).toContain('<link rel="manifest" href="/manifest.json" crossorigin="use-credentials">');
+    }
     const pages = ['index.html', 'pot-detail.html'].map(read);
     for (const html of pages) {
       expect(html).not.toMatch(/(?:src|href)="\/?(?:css|js)\//);
