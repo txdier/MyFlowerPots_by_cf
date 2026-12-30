@@ -23,7 +23,7 @@
 
     <!-- Tailwind CSS & Custom Styles (Optimized) -->
     <link rel="stylesheet" href="css/tailwind-built.css?v=reminder-ignore-2">
-    <link rel="stylesheet" href="css/app.css?v=d8e5d2356728">
+    <link rel="stylesheet" href="css/app.css?v=265f4d5ce643">
 
     <!-- 图标库 -->
     <link rel="stylesheet" href="css/icons-pot-detail.css?v=20260518-pagespeed">
@@ -33,9 +33,9 @@
     <script src="js/vue.global.prod.js" defer></script>
     <script src="js/config.js?v=bf3f68e06df4" defer></script>
     <script src="js/api-client.min.js?v=aad4fbb51c81" defer></script>
-    <script src="js/pot-common.min.js?v=9f6ca3a6efad" defer></script>
+    <script src="js/pot-common.min.js?v=9aa554f1f609" defer></script>
     <script src="js/pot-detail-tools.min.js?v=fc3e8b9af12a" defer></script>
-    <script src="js/pages/pot-detail-page.min.js?v=38aa07d82b94" defer></script>
+    <script src="js/pages/pot-detail-page.min.js?v=436c376c59a6" defer></script>
     <script>
         (() => {
             const loadDiagnostics = () => {
@@ -639,7 +639,7 @@
             </div>
 
             <div v-if="showArchiveModal"
-                class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4">
+                data-modal-layer class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4">
                 <div class="absolute inset-0 bg-black/60" @click="closeArchiveModal"></div>
                 <div class="relative bg-white w-full max-w-lg rounded-t-[2rem] sm:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col keyboard-safe-modal archive-modal-shell"
                     :style="keyboardModalStyle" @focusin="handleKeyboardFieldFocus">
@@ -710,7 +710,7 @@
             </div>
 
             <!-- 弹窗：接收所有权转移 (Handshake) -->
-            <div v-if="showAcceptTransferModal" class="fixed inset-0 z-[70] flex items-center justify-center p-4">
+            <div v-if="showAcceptTransferModal" data-modal-layer class="fixed inset-0 z-[70] flex items-center justify-center p-4">
                 <div class="absolute inset-0 bg-black/80 backdrop-blur-md"></div>
                 <div
                     class="relative bg-white w-full max-w-sm rounded-[2.5rem] overflow-hidden shadow-2xl animate-fade-in">
@@ -752,7 +752,7 @@
             </div>
 
             <!-- 弹窗：分享花盆 (QR Code) -->
-            <div v-if="showShareModal" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4">
+            <div v-if="showShareModal" data-modal-layer class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4">
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="showShareModal = false"></div>
                 <div
                     class="relative bg-white w-full max-w-lg rounded-t-[2.5rem] sm:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col modal-height-limit">
@@ -805,7 +805,7 @@
             </div>
 
             <div v-if="showPublicShareModal"
-                class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-4">
+                data-modal-layer class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-4">
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closePublicShareModal"></div>
                 <div
                     class="relative bg-white w-full max-w-lg rounded-t-[2.5rem] sm:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col modal-height-limit">
@@ -890,7 +890,7 @@
             </div>
 
             <!-- 养护记录：新增、按日补记、编辑 -->
-            <div v-if="careDraft" class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4"
+            <div v-if="careDraft" data-modal-layer class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4"
                 @keydown.esc.stop="closeCareEditor">
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closeCareEditor"></div>
                 <form role="dialog" aria-modal="true" aria-labelledby="care-editor-title"
@@ -968,7 +968,7 @@
 
             <!-- 弹窗：添加生长记录 -->
             <div v-if="showAddTimelineModal"
-                class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4">
+                data-modal-layer class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4">
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closeTimelineModal"></div>
                 <div class="relative bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col modal-height-limit keyboard-safe-modal"
                     :style="keyboardModalStyle" @focusin="handleKeyboardFieldFocus">
@@ -1050,7 +1050,7 @@
 
             <!-- 弹窗：添加养护提醒 -->
             <div v-if="showAddScheduleModal"
-                class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4">
+                data-modal-layer class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4">
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closeScheduleModal"></div>
                 <div class="add-schedule-sheet relative w-full max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col modal-height-limit keyboard-safe-modal"
                     :style="keyboardModalStyle" @focusin="handleKeyboardFieldFocus">
@@ -1115,7 +1115,7 @@
 
             <!-- 图片全屏画廊 -->
             <div v-if="previewImages.length > 0"
-                class="fixed inset-0 z-[100] bg-black flex items-center justify-center animate-fade-in touch-none"
+                data-modal-layer class="fixed inset-0 z-[100] bg-black flex items-center justify-center animate-fade-in touch-none"
                 @click.self="closeGallery" @touchstart="handleGalleryTouchStart"
                 @touchmove.prevent="handleGalleryTouchMove" @touchend="handleGalleryTouchEnd">
                 <button @click="closeGallery"
@@ -1203,11 +1203,11 @@
             <teleport to="body">
                 <transition name="backdrop">
                     <div v-if="activeCareDate && currentSheetGroup?.records" @click="closeCareDetails"
-                        class="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-[100]"></div>
+                        data-modal-layer class="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-[100]"></div>
                 </transition>
                 <transition name="bottom-sheet">
                     <div v-if="activeCareDate && currentSheetGroup?.records"
-                        class="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[650px] bg-white rounded-t-[3rem] p-8 pb-8 shadow-2xl z-[101] max-h-[70vh] overflow-hidden flex flex-col">
+                        data-modal-layer class="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[650px] bg-white rounded-t-[3rem] p-8 pb-8 shadow-2xl z-[101] max-h-[70vh] overflow-hidden flex flex-col">
                         <div class="w-16 h-1.5 bg-gray-200/50 rounded-full mx-auto mb-10 shrink-0"></div>
                         <div class="flex justify-between items-start mb-10 shrink-0">
                             <h2 class="text-2xl font-black text-gray-800">{{ activeCareDate }}</h2>
@@ -1259,7 +1259,7 @@
             </teleport>
 
             <!-- 弹窗：成员与权限 -->
-            <div v-if="showMembersModal" class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-4">
+            <div v-if="showMembersModal" data-modal-layer class="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-4">
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closeMembersModal"></div>
                 <div
                     class="relative bg-white w-full max-w-lg rounded-t-[2.5rem] sm:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col modal-height-limit">
@@ -1373,7 +1373,7 @@
             </div>
 
             <div v-if="showMemberInviteModal"
-                class="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-4">
+                data-modal-layer class="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-4">
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closeMemberInviteModal"></div>
                 <div class="relative bg-white w-full max-w-lg rounded-t-[2.5rem] sm:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col modal-height-limit keyboard-safe-modal"
                     :style="keyboardModalStyle" @focusin="handleKeyboardFieldFocus">
@@ -1454,7 +1454,7 @@
 
             <!-- 弹窗：所有权移交 -->
             <div v-if="showTransferModal"
-                class="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-4">
+                data-modal-layer class="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-4">
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="showTransferModal = false"></div>
                 <div class="relative bg-white w-full max-w-lg rounded-t-[2.5rem] sm:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col modal-height-limit keyboard-safe-modal"
                     :style="keyboardModalStyle" @focusin="handleKeyboardFieldFocus">
@@ -1554,7 +1554,7 @@
             </div>
 
             <div v-if="showCommentModal"
-                class="fixed inset-0 z-[85] flex items-end sm:items-center justify-center p-2 sm:p-4">
+                data-modal-layer class="fixed inset-0 z-[85] flex items-end sm:items-center justify-center p-2 sm:p-4">
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closeCommentModal"></div>
                 <div class="relative bg-white w-full max-w-lg rounded-t-[2rem] sm:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col modal-height-limit comment-modal-shell"
                     :style="commentModalStyle">
@@ -1737,7 +1737,7 @@
 
             <!-- 登录/注册 弹窗 (与首页保持一致) -->
             <template v-if="showLoginModal || showRegisterModal || showForgotPasswordModal">
-                <div class="fixed inset-0 z-[120] flex justify-center p-2 sm:p-4"
+                <div data-modal-layer class="fixed inset-0 z-[120] flex justify-center p-2 sm:p-4"
                     :class="isAuthKeyboardActive ? 'items-start sm:items-center' : 'items-end sm:items-center'">
                     <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closeAuthModals"></div>
                     <div class="relative bg-white w-full max-w-[500px] rounded-t-3xl sm:rounded-3xl shadow-2xl keyboard-safe-modal auth-keyboard-modal overflow-hidden flex flex-col min-h-0"

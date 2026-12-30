@@ -873,30 +873,7 @@
 	                    return status === 401 || /Authentication required/i.test(message);
 	                };
 
-	                const authBodyScrollLock = { locked: false, bodyOverflow: '', htmlOverscrollBehavior: '' };
-	                const setAuthModalBodyLock = (locked) => {
-	                    if (typeof document === 'undefined') return;
-	                    document.body.classList.toggle('auth-modal-open', !!locked);
-	                    if (locked) {
-	                        if (!authBodyScrollLock.locked) {
-	                            authBodyScrollLock.bodyOverflow = document.body.style.overflow || '';
-	                            authBodyScrollLock.htmlOverscrollBehavior = document.documentElement.style.overscrollBehavior || '';
-	                            authBodyScrollLock.locked = true;
-	                        }
-	                        document.body.style.overflow = 'hidden';
-	                        document.documentElement.style.overscrollBehavior = 'none';
-	                        return;
-	                    }
-	                    if (!authBodyScrollLock.locked) return;
-	                    document.body.style.overflow = authBodyScrollLock.bodyOverflow;
-	                    document.documentElement.style.overscrollBehavior = authBodyScrollLock.htmlOverscrollBehavior;
-	                    authBodyScrollLock.locked = false;
-	                    authBodyScrollLock.bodyOverflow = '';
-	                    authBodyScrollLock.htmlOverscrollBehavior = '';
-	                };
-
 	                watch([showLoginModal, showForgotPasswordModal, showRegisterModal], ([loginVisible, forgotVisible, registerVisible]) => {
-	                    setAuthModalBodyLock(loginVisible || forgotVisible || registerVisible);
 	                    if (loginVisible || forgotVisible) {
 	                        scheduleLoginAutofillSync();
 	                    } else {
@@ -1710,6 +1687,10 @@
                 };
 
                 const handleHomeScroll = () => {
+                    showUserMenu.value = false;
+                    showBatchFilterMenu.value = false;
+                    showSearchFilterMenu.value = false;
+                    if (document.documentElement.hasAttribute('data-modal-locked')) return;
                     if (!hasMorePots.value || isLoadingMore.value || isEditMode.value || isLoading.value) return;
                     const remaining = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
                     if (remaining < 700) {
@@ -3016,7 +2997,6 @@
 	                onUnmounted(() => {
                         clearTimeout(ignoreTimer);
 	                    window.removeEventListener('scroll', handleHomeScroll);
-	                    setAuthModalBodyLock(false);
 	                    destroySortable();
 	                });
 

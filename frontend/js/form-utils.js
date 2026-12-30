@@ -278,7 +278,9 @@
             handleAuthKeyboardFieldFocus(eventOrElement);
         };
 
-        const handleAuthFocusOut = () => {
+        const handleAuthFocusOut = (event) => {
+            // A modal restores the original page position itself, including after keyboard dismissal.
+            if (event?.target?.closest?.('[data-modal-layer]')) return;
             if (!isCompactKeyboardViewport.value) return;
             window.setTimeout(() => {
                 if (document.activeElement && isKeyboardFocusableField(document.activeElement)) return;

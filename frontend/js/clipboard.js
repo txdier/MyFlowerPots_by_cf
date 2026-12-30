@@ -248,6 +248,7 @@
         if (copyPromptElements || !document?.body) return copyPromptElements;
 
         const overlay = document.createElement('div');
+        overlay.setAttribute('data-modal-layer', '');
         overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
         overlay.setAttribute('aria-hidden', 'true');

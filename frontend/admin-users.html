@@ -102,6 +102,7 @@
             gap: 0.5rem;
         }
     </style>
+    <script defer src="js/modal-scroll.js?v=1"></script>
 </head>
 
 <body class="p-3 sm:p-4 md:p-8 admin-page">
@@ -354,7 +355,7 @@
 
         <!-- Limit Adjustment Modal -->
         <div v-if="showLimitModal"
-            class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
+            data-modal-layer class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
             <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md shadow-2xl overflow-hidden p-4 sm:p-6 keyboard-safe-modal">
                 <div class="flex items-center justify-between gap-4 mb-6">
                     <h3 class="text-lg sm:text-xl font-bold text-slate-800">调整用户花盆上限</h3>
@@ -391,7 +392,7 @@
 
         <!-- Password Reset Modal -->
         <div v-if="showPasswordResetModal"
-            class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
+            data-modal-layer class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
             <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md shadow-2xl overflow-hidden p-4 sm:p-6 keyboard-safe-modal">
                 <div class="flex items-center justify-between gap-4 mb-6">
                     <h3 class="text-lg sm:text-xl font-bold text-slate-800">重置用户密码</h3>

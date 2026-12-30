@@ -37,11 +37,11 @@
 
     <!-- Tailwind CSS & Custom Styles (Optimized) -->
     <link rel="stylesheet" href="css/tailwind-built.css?v=reminder-ignore-2">
-    <link rel="stylesheet" href="css/app.css?v=d8e5d2356728">
+    <link rel="stylesheet" href="css/app.css?v=265f4d5ce643">
 
     <!-- 图标库 -->
     <link rel="stylesheet" href="css/icons-home.css?v=reminder-ignore-2">
-    <link rel="stylesheet" href="css/index-page.css?v=reminder-ignore-1">
+    <link rel="stylesheet" href="css/index-page.css?v=8513bf51bd02">
 
     <!-- 配置脚本 -->
     <script src="js/config.js?v=bf3f68e06df4" defer></script>
@@ -62,9 +62,9 @@
             }, { once: true });
         })();
     </script>
-    <script src="js/pot-common.min.js?v=9f6ca3a6efad" defer></script>
+    <script src="js/pot-common.min.js?v=9aa554f1f609" defer></script>
     <script src="js/batch-actions-utils.js?v=af9a5cfbab57" defer></script>
-    <script src="js/pages/index-page.min.js?v=1614abc22146" defer></script>
+    <script src="js/pages/index-page.min.js?v=bcc88a9dbc25" defer></script>
     <meta name="google-site-verification" content="iL2IHNd1UqW26DnjsPSya3hIf5bOUM0Z0Miq0QIKY_U" />
     <script type="application/ld+json">
     {
@@ -709,7 +709,7 @@
 
         <!-- 登录/注册 弹窗 -->
         <template v-if="showLoginModal || showRegisterModal || showForgotPasswordModal">
-            <div class="fixed inset-0 z-[60] flex justify-center p-2 sm:p-4"
+            <div data-modal-layer class="fixed inset-0 z-[60] flex justify-center p-2 sm:p-4"
                 :class="isAuthKeyboardActive ? 'items-start sm:items-center' : 'items-end sm:items-center'">
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closeAuthModals"></div>
                 <div class="relative bg-white w-full max-w-[500px] rounded-t-3xl sm:rounded-3xl shadow-2xl keyboard-safe-modal auth-keyboard-modal overflow-hidden flex flex-col min-h-0"
@@ -964,7 +964,7 @@
         </template>
 
         <!-- 消息中心弹窗 -->
-        <div v-if="showMessageCenter" class="fixed inset-0 z-[70] flex items-center justify-center p-4">
+        <div v-if="showMessageCenter" data-modal-layer class="fixed inset-0 z-[70] flex items-center justify-center p-4">
             <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="showMessageCenter = false"></div>
             <div class="relative bg-white w-full max-w-[500px] rounded-3xl shadow-2xl overflow-hidden animate-slide-up"
                 style="display: flex; flex-direction: column; max-height: 80vh;">
@@ -1098,7 +1098,7 @@
         </div>
 
         <!-- 批量养护弹窗 -->
-        <div v-if="showBatchCareModal" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4">
+        <div v-if="showBatchCareModal" data-modal-layer class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4">
             <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click.stop.prevent="closeBatchCareModal"></div>
             <div class="relative bg-white w-full max-w-[500px] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden animate-slide-up flex flex-col keyboard-safe-modal"
                 :style="keyboardModalStyle" @focusin="handleKeyboardFieldFocus" @click.stop @mousedown.stop
@@ -1172,7 +1172,7 @@
         </div>
 
         <div v-if="showBatchArchiveModal"
-            class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4">
+            data-modal-layer class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4">
             <div class="absolute inset-0 bg-black/60" @click.stop.prevent="closeBatchArchiveModal">
             </div>
             <div class="relative bg-white w-full max-w-[500px] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden animate-slide-up flex flex-col keyboard-safe-modal archive-modal-shell"
@@ -1259,7 +1259,7 @@
             </div>
         </div>
 
-        <div v-if="showBatchInviteModal" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4">
+        <div v-if="showBatchInviteModal" data-modal-layer class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4">
             <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click.stop.prevent="closeBatchInviteModal">
             </div>
             <div class="relative bg-white w-full max-w-[500px] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden animate-slide-up flex flex-col keyboard-safe-modal"
@@ -1380,7 +1380,7 @@
         </div>
 
         <div v-if="showPotActionSheet && activePotAction"
-            class="viewport-modal-layer fixed inset-y-0 z-[71] flex items-end justify-center p-2 sm:p-4">
+            data-modal-layer class="viewport-modal-layer fixed inset-y-0 z-[71] flex items-end justify-center p-2 sm:p-4">
             <div class="absolute inset-0 bg-black/60" @click.stop.prevent="closePotActionSheet"></div>
             <div class="relative w-full max-w-[500px] max-h-[calc(100vh-1rem)] bg-white rounded-[1.5rem] sm:rounded-[2rem] shadow-2xl overflow-y-auto overscroll-contain animate-slide-up"
                 @click.stop @mousedown.stop @touchstart.stop>
@@ -1545,7 +1545,7 @@
             </div>
         </div>
 
-        <dialog ref="ignoreDialog" class="reminder-dialog rounded-3xl shadow-2xl text-gray-800"
+        <dialog data-modal-layer ref="ignoreDialog" class="reminder-dialog rounded-3xl shadow-2xl text-gray-800"
             aria-labelledby="ignore-title" @close="ignoreForm.tasks = []"
             @cancel="ignoreForm.busy && $event.preventDefault()"
             @click.self="!ignoreForm.busy && ignoreDialog.close()">
@@ -1612,7 +1612,7 @@
             <button class="py-3 text-green-300 font-bold shrink-0" :disabled="ignoreForm.busy" @click="undoIgnore">撤销</button>
         </div>
 
-        <div v-if="showBatchActionSheet" class="fixed inset-0 z-[72] flex items-end justify-center p-2 sm:p-4">
+        <div v-if="showBatchActionSheet" data-modal-layer class="fixed inset-0 z-[72] flex items-end justify-center p-2 sm:p-4">
             <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click.stop.prevent="closeBatchActionSheet">
             </div>
             <div class="relative w-full max-w-[500px] max-h-[calc(100vh-1rem)] bg-white rounded-[1.5rem] sm:rounded-[2rem] shadow-2xl overflow-y-auto overscroll-contain animate-slide-up"

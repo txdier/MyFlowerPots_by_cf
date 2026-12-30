@@ -573,30 +573,7 @@
                     return sessionId;
                 };
 
-                const authBodyScrollLock = { locked: false, bodyOverflow: '', htmlOverscrollBehavior: '' };
-                const setAuthModalBodyLock = (locked) => {
-                    if (typeof document === 'undefined') return;
-                    document.body.classList.toggle('auth-modal-open', !!locked);
-                    if (locked) {
-                        if (!authBodyScrollLock.locked) {
-                            authBodyScrollLock.bodyOverflow = document.body.style.overflow || '';
-                            authBodyScrollLock.htmlOverscrollBehavior = document.documentElement.style.overscrollBehavior || '';
-                            authBodyScrollLock.locked = true;
-                        }
-                        document.body.style.overflow = 'hidden';
-                        document.documentElement.style.overscrollBehavior = 'none';
-                        return;
-                    }
-                    if (!authBodyScrollLock.locked) return;
-                    document.body.style.overflow = authBodyScrollLock.bodyOverflow;
-                    document.documentElement.style.overscrollBehavior = authBodyScrollLock.htmlOverscrollBehavior;
-                    authBodyScrollLock.locked = false;
-                    authBodyScrollLock.bodyOverflow = '';
-                    authBodyScrollLock.htmlOverscrollBehavior = '';
-                };
-
                 watch([showLoginModal, showForgotPasswordModal, showRegisterModal], ([loginVisible, forgotVisible, registerVisible]) => {
-                    setAuthModalBodyLock(loginVisible || forgotVisible || registerVisible);
                     if (loginVisible || forgotVisible) {
                         scheduleLoginAutofillSync();
                     } else {
@@ -1916,6 +1893,7 @@
                     }
                 };
 
+                const closeActionMenuOnScroll = () => { showActionMenu.value = false; };
                 const closeActionMenuOnOutsidePointer = (event) => {
                     if (!showActionMenu.value) return;
                     const target = event?.target;
@@ -1929,6 +1907,7 @@
                     init();
                     window.addEventListener('keydown', handleKeydown);
                     document.addEventListener('pointerdown', closeActionMenuOnOutsidePointer, true);
+                    window.addEventListener('scroll', closeActionMenuOnScroll, { passive: true });
                     barrageRotationTimer = window.setInterval(() => {
                         barrageRotationSlot.value += 1;
                     }, MyFlowerPotsCommentBarrage.REPLY_ROTATION_INTERVAL_MS);
@@ -1937,12 +1916,12 @@
                 onUnmounted(() => {
                     window.removeEventListener('keydown', handleKeydown);
                     document.removeEventListener('pointerdown', closeActionMenuOnOutsidePointer, true);
+                    window.removeEventListener('scroll', closeActionMenuOnScroll);
                     stopSectionNavigation();
                     if (barrageRotationTimer) {
                         window.clearInterval(barrageRotationTimer);
                         barrageRotationTimer = null;
                     }
-                    setAuthModalBodyLock(false);
                 });
 
                 // 组件卸载时移除事件监听

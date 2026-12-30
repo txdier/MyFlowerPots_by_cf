@@ -29,6 +29,7 @@
     <script src="js/media-utils.js?v=20260507-image-cache"></script>
     <script src="js/ui-utils.js?v=20260421-refactor"></script>
     <script src="js/form-utils.js?v=20260505-auth-keyboard"></script>
+    <script defer src="js/modal-scroll.js?v=1"></script>
 </head>
 
 <body class="bg-gray-50">
@@ -243,7 +244,7 @@
             {{ toast.message }}
         </div>
 
-        <div v-if="showLogoutConfirm" class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center">
+        <div v-if="showLogoutConfirm" data-modal-layer class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center">
             <div class="absolute inset-0 bg-black/40" @click="showLogoutConfirm = false"></div>
             <div class="relative w-full sm:w-[420px] bg-white rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl">
                 <h3 class="text-base font-black text-gray-800 mb-2">确认退出登录？</h3>

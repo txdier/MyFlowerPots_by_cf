@@ -9,7 +9,6 @@
         }
 
         .reminder-dialog::backdrop { background: rgb(0 0 0 / 60%); }
-        body:has(.reminder-dialog[open]) { overflow: hidden; }
 
         [v-cloak] {
             display: none !important;

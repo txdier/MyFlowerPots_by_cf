@@ -23,11 +23,6 @@ body {
     overscroll-behavior-y: none;
 }
 
-body.auth-modal-open {
-    overflow: hidden;
-    overscroll-behavior: none;
-}
-
 #app {
     width: 100% !important;
     max-width: 650px !important;

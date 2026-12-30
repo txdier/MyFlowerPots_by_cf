@@ -34,6 +34,7 @@
     <script src="js/care-utils.js?v=20260421-refactor"></script>
     <script src="js/date-utils.js?v=20260428-growth"></script>
     <script src="js/dialog-utils.js?v=20260421-refactor"></script>
+    <script defer src="js/modal-scroll.js?v=1"></script>
 </head>
 
 <body class="bg-gray-50">
@@ -137,7 +138,7 @@
 
         <!-- 图片全屏预览 -->
         <div v-if="previewUrl"
-            class="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4 animate-fade-in"
+            data-modal-layer class="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4 animate-fade-in"
             @click="previewUrl = null">
             <img :src="previewUrl" class="max-w-full max-h-full object-contain shadow-2xl">
             <div class="absolute top-6 right-6 text-white text-2xl"><i class="fa fa-times"></i></div>

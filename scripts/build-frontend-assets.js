@@ -10,7 +10,7 @@ const checkMode = process.argv.includes("--check");
 const jsBuilds = [
   {
     input: ["media-utils", "pot-permissions", "archive-utils", "date-utils", "form-utils",
-      "turnstile-utils", "clipboard", "dialog-utils", "pot-navigation"],
+      "turnstile-utils", "clipboard", "dialog-utils", "pot-navigation", "modal-scroll"],
     output: "frontend/js/pot-common.min.js",
   },
   {
@@ -201,7 +201,7 @@ await buildMinifiedJs();
 for (const page of ["index", "pot-detail"]) {
   const path = `frontend/${page}.html`;
   const html = readFileSync(path, "utf8").replace(
-    /((?:src|href)=")((?:js\/[A-Za-z0-9./-]+\.js|css\/app\.css))\?v=[^"]+"/g,
+    /((?:src|href)=")((?:js\/[A-Za-z0-9./-]+\.js|css\/(?:app|index-page)\.css))\?v=[^"]+"/g,
     (_, prefix, asset) => {
       const hash = createHash("sha256").update(readFileSync("frontend/" + asset)).digest("hex").slice(0, 12);
       return `${prefix}${asset}?v=${hash}"`;
