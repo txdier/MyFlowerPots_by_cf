@@ -1805,3 +1805,18 @@ button:disabled {
         margin-top: 1.25rem;
     }
 }
+
+.pot-navigation-status {
+    position: fixed;
+    z-index: 10000;
+    top: calc(env(safe-area-inset-top, 0px) + 1rem);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #065f46;
+    color: white;
+    padding: .5rem 1rem;
+    border-radius: 999px;
+    font-size: .875rem;
+    pointer-events: none;
+}
+.home-pot-card-front:active { background-color: #ecfdf5; }

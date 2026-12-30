@@ -567,6 +567,45 @@ describe('frontend shared utilities', () => {
     expect(Object.keys(listeners)).toContain('pagehide');
   });
 
+  it('keeps only owner display fields and drops previews on session changes', () => {
+    const { context } = loadApiClient();
+    const client = context.apiClient;
+    client.setToken('token-a', 'owner');
+    const cache = client.previewSession();
+    const own = { id: 'a', name: 'A', user_id: 'owner', note: 'private', share_token: 'secret' };
+    cache.put('home:active', [own, { ...own, id: 'b', user_id: 'other' }]);
+    expect(cache.get('home:active')).toEqual([{ id: 'a', name: 'A' }]);
+    client.setToken('token-b', 'other');
+    cache.put('home:active', [own]);
+    expect(client.previewSession().get('home:active')).toEqual([]);
+    client.setToken('token-a', 'owner');
+    expect(cache.get('home:active')).toEqual([]);
+  });
+
+  it('invalidates previews after writes, access denial and expiry, but not read receipts', async () => {
+    const { context } = loadApiClient(async url => url.endsWith('/blocked')
+      ? Response.json({ error: 'Forbidden' }, { status: 403 })
+      : Response.json({ success: true }));
+    const client = context.apiClient;
+    client.setToken('token', 'owner');
+    const seed = () => client.previewSession().put('detail:a', [{ id: 'a', user_id: 'owner' }]);
+    const read = () => client.previewSession().get('detail:a');
+    seed();
+    await client.markPotActivityRead('a');
+    expect(read()).toHaveLength(1);
+    await client.request('/api/care-records', { method: 'POST' });
+    expect(read()).toEqual([]);
+    seed();
+    await expect(client.request('/api/pots/blocked')).rejects.toMatchObject({ status: 403 });
+    expect(read()).toEqual([]);
+    seed();
+    const key = 'flowerpots_preview_v1';
+    const data = JSON.parse(context.sessionStorage.getItem(key));
+    data.entries[0].until = Date.now() - 1;
+    context.sessionStorage.setItem(key, JSON.stringify(data));
+    expect(read()).toEqual([]);
+  });
+
   it('revalidates early home data while retaining normal pagination caching', async () => {
     const modes = [];
     const { context } = loadApiClient(async (_url, options) => {
@@ -721,7 +760,8 @@ describe('frontend shared utilities', () => {
   it('wires the pot detail scrollspy before the page controller', () => {
     const html = readFileSync('frontend/pot-detail.html', 'utf8');
     const controller = readFileSync('frontend/js/pages/pot-detail-page.js', 'utf8');
-    const utilityIndex = html.indexOf('js/section-nav-utils.js');
+    const utilityIndex = html.indexOf('js/pot-detail-tools.min.js');
+    expect(readFileSync('frontend/js/pot-detail-tools.min.js', 'utf8')).toContain('MyFlowerPotsSectionNav');
     const controllerIndex = html.indexOf('js/pages/pot-detail-page.min.js');
 
     expect(utilityIndex).toBeGreaterThan(-1);

@@ -9,6 +9,8 @@
                 const showConfirm = window.MyFlowerPotsDialog.confirm;
                 const isLoading = ref(true);
                 const pots = ref([]);
+                const previewPots = ref([]);
+                let reminderRequest = 0;
                 const isPotSearchActive = ref(false);
                 const potSearchQuery = ref('');
                 const searchFilter = ref('');
@@ -1072,6 +1074,7 @@
                     window.addEventListener('auth:expired', (event) => {
                         pots.value = [];
                         hasMorePots.value = false;
+                        previewPots.value = [];
                         isLoggedIn.value = false;
                         user.value = null;
                         showUserMenu.value = false;
@@ -1191,11 +1194,12 @@
 
                     apiClient.setToken(token, userId);
                     if (!bootstrapRefreshPromise) {
-                        bootstrapRefreshPromise = apiClient.getBootstrap()
+                        bootstrapRefreshPromise = apiClient.getBootstrap(true)
                             .then((res) => {
                                 if (userId !== apiClient.userId || userId !== window.authStorage?.getUserId()
                                     || (res.user && res.user.id !== userId)) return null;
                                 applyBootstrapData(res);
+                                if (res.user && !Array.isArray(res.careReminders)) void loadCareReminders();
                                 return res.user || null;
                             })
                             .finally(() => {
@@ -1467,11 +1471,14 @@
                     const shouldShowLoading = !append && (options.blocking ?? pots.value.length === 0);
                     const status = options.status || activePotStatus.value;
                     const page = append ? currentPotsPage.value + 1 : 1;
+                    const cache = apiClient.previewSession();
+                    const key = 'home:' + status;
+                    if (options.sameSession) previewPots.value = cache.get(key);
                     try {
                         if (shouldShowLoading) isLoading.value = true;
                         if (append) isLoadingMore.value = true;
                         // 不在初始化时自动 identify
-                        const res = await apiClient.getPots({ status, page, limit: POT_PAGE_SIZE, revalidate: !!options.sameSession });
+                        const res = await apiClient.getPots({ status, page, limit: POT_PAGE_SIZE, revalidate: !!options.sameSession || options.revalidate });
                         if (options.sameSession && (!options.sameSession() || status !== activePotStatus.value)) return;
                         if (res.success) {
                             const loadedPots = (res.data || []).map(p => ({ ...p, selected: false }));
@@ -1482,6 +1489,7 @@
                             pots.value = (status === 'active' || status === 'archived')
                                 ? applyStoredPotOrder(nextPots, status)
                                 : nextPots;
+                            if (!append) cache.put(key, pots.value);
                             currentPotsPage.value = Number(res.page || page);
                             hasMorePots.value = !!res.hasMore;
                             if (status === 'active') {
@@ -1500,7 +1508,10 @@
                         hasMorePots.value = false;
                         if (!append) currentPotsPage.value = 1;
                     } finally {
-                        if (shouldShowLoading) isLoading.value = false;
+                        if (shouldShowLoading) {
+                            previewPots.value = [];
+                            isLoading.value = false;
+                        }
                         if (append) isLoadingMore.value = false;
                     }
                 };
@@ -1744,6 +1755,10 @@
                 };
 
                 const loadCareReminders = async () => {
+                    const seq = ++reminderRequest;
+                    const id = apiClient.userId;
+                    const current = () => seq === reminderRequest && isLoggedIn.value && id === apiClient.userId
+                        && id === window.authStorage?.getUserId() && activePotStatus.value === 'active';
                     if (activePotStatus.value !== 'active' || !isLoggedIn.value || !apiClient.userId) {
                         careReminders.value = [];
                         isCareRemindersLoading.value = false;
@@ -1753,19 +1768,21 @@
                     try {
                         isCareRemindersLoading.value = true;
                         const res = await apiClient.getCareReminders();
+                        if (!current()) return;
                         if (res.success) {
                             careReminders.value = res.data || [];
                             // 加载完提醒后，为这些花盆加载季节性建议
                             setTimeout(loadSeasonalTips, 100);
                         }
                     } catch (e) {
+                        if (!current()) return;
                         careReminders.value = [];
                         const message = String(e?.message || '');
                         if (!message.includes('接口未命中或被静态页面接管') && !message.includes('接口返回了 HTML 页面')) {
                             console.debug('加载养护提醒失败:', e);
                         }
                     } finally {
-                        isCareRemindersLoading.value = false;
+                        if (seq === reminderRequest) isCareRemindersLoading.value = false;
                     }
                 };
 
@@ -1795,7 +1812,7 @@
                     const params = new URLSearchParams({ id: String(potId) });
                     if (options.openSection) params.set('openSection', String(options.openSection));
                     if (options.careTab) params.set('careTab', String(options.careTab));
-                    window.location.href = `pot-detail?${params.toString()}`;
+                    window.potNavigation.open(`pot-detail?${params.toString()}`, '正在打开花盆…');
                 };
 
                 const handleLogin = async () => {
@@ -2041,8 +2058,7 @@
                 const handleCardClick = (pot) => {
                     if (Date.now() < potStatusSwipeSuppressClickUntil) return;
                     if (!isEditMode.value) {
-                        markPotActivityReadBeforeOpen(pot);
-                        window.location.href = `pot-detail?id=${pot.id}`;
+                        goToPotDetail(pot.id);
                     }
                 };
                 const restoreArchivedPot = async (pot) => {
@@ -2983,6 +2999,23 @@
 
                 onMounted(() => {
                     init();
+                    window.addEventListener('pageshow', async event => {
+                        if (!event.persisted) return;
+                        if (apiClient.token !== window.authStorage.getToken() || apiClient.userId !== window.authStorage.getUserId()) {
+                            location.reload();
+                            return;
+                        }
+                        if (isEditMode.value) return;
+                        const status = activePotStatus.value;
+                        const previousPage = currentPotsPage.value;
+                        void checkLoginStatus();
+                        await fetchPots({ status, revalidate: true, blocking: false });
+                        while (status === activePotStatus.value && hasMorePots.value && currentPotsPage.value < previousPage && !isLoadingMore.value) {
+                            const before = currentPotsPage.value;
+                            await loadMorePots();
+                            if (before === currentPotsPage.value) break;
+                        }
+                    });
                     window.addEventListener('scroll', handleHomeScroll, { passive: true });
                 });
 
@@ -2994,7 +3027,7 @@
 	                });
 
                 return {
-                    isLoading, pots, displayedPots, isPotSearchEmpty, isBatchFilterEmpty, batchFilter, batchFilterQuery, showBatchFilterMenu, hasActiveBatchFilter, batchFilterOptions, setBatchFilter, clearBatchFilterFromMenu, searchFilter, showSearchFilterMenu, hasActiveSearchFilter, searchFilterOptions, setSearchFilter, clearSearchFilterFromMenu, toggleSearchFilterMenu, isPotSearchActive, potSearchQuery, potSearchInput, hasPotSearchQuery, openPotSearch, closePotSearch, clearPotSearch,
+                    isLoading, previewPots, pots, displayedPots, isPotSearchEmpty, isBatchFilterEmpty, batchFilter, batchFilterQuery, showBatchFilterMenu, hasActiveBatchFilter, batchFilterOptions, setBatchFilter, clearBatchFilterFromMenu, searchFilter, showSearchFilterMenu, hasActiveSearchFilter, searchFilterOptions, setSearchFilter, clearSearchFilterFromMenu, toggleSearchFilterMenu, isPotSearchActive, potSearchQuery, potSearchInput, hasPotSearchQuery, openPotSearch, closePotSearch, clearPotSearch,
                     isLoadingMore, hasMorePots, loadMorePots, activePotStatus, potStatusTabs, potStatusCounts, showPotStatusSwitch, setPotStatus,
                     getPotStatusTabButtonClass, getPotStatusTabFillStyle, getPotStatusTabTextClass,
                     handlePotStatusSwipeStart, handlePotStatusSwipeMove, handlePotStatusSwipeEnd, handlePotStatusSwipeCancel,

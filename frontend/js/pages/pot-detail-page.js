@@ -7,6 +7,7 @@
                 const showAlert = window.MyFlowerPotsDialog.alert;
                 const showConfirm = window.MyFlowerPotsDialog.confirm;
                 const isLoading = ref(true);
+                const previewPot = ref(null);
                 const potId = ref(null);
                 const shareToken = ref(null);
                 const collabToken = ref(null);
@@ -891,6 +892,9 @@
                             ]);
                             applyCurrentUserProfile(userRes);
                         } else if (potId.value) {
+                            const cache = apiClient.previewSession();
+                            previewPot.value = cache.get('detail:' + potId.value)[0]
+                                || cache.get('home:active').concat(cache.get('home:archived')).find(item => item.id === potId.value);
                             const [userRes] = await Promise.all([
                                 userProfilePromise,
                                 loadPotDetailWithPublicFallback()
@@ -936,9 +940,11 @@
                 };
 
                 const loadPotDetail = async () => {
+                    const cache = apiClient.previewSession();
                     const res = await apiClient.getPotDetail(potId.value);
                     if (res.success) {
                         pot.value = res.data;
+                        cache.put('detail:' + pot.value.id, [pot.value]);
                         syncCommentDanmakuStateFromPot();
                         syncShareMetadata();
                         void markCurrentPotActivityRead();
@@ -975,6 +981,7 @@
                     try {
                         await loadPotDetail();
                     } catch (err) {
+                        previewPot.value = null;
                         if (!canTryPublicIdFallback(err)) throw err;
                         try {
                             const res = await apiClient.getPublicPotDetailById(potId.value);
@@ -2154,7 +2161,7 @@
 
                 const handleImageError = (e) => MyFlowerPotsMedia.setImageFallback(e, fallbackPotImage);
 
-                const goBack = () => window.location.href = '/';
+                const goBack = () => window.potNavigation.back();
                 const goEditPage = () => {
                     if (isReadOnly.value) return;
                     window.location.href = `edit-pot?id=${potId.value}`;
@@ -3171,7 +3178,7 @@
                 });
 
                 return {
-                    isLoading, pot, potId, isOwner, isArchived, isReadOnly, isPublicVisitor, canShowCareSchedules, showOperatorName, matchedPlantName, plantInfo,
+                    isLoading, previewPot, pot, potId, isOwner, isArchived, isReadOnly, isPublicVisitor, canShowCareSchedules, showOperatorName, matchedPlantName, plantInfo,
                     pendingInvitePrompt,
                     isPlantInfoLoading, isCareRecordsLoading, isTimelineRecordsLoading, isPotStatsLoading, isCareSchedulesLoading, isCommentsLoading,
                     potStats, careRecords, timelineRecords, handleImageError, handleHeroImageLoad, handleHeroImageError, heroImageSrc, heroImageLoaded, showActionMenu, actionMenuButton, actionMenuPanel,

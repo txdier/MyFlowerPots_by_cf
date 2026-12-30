@@ -32,49 +32,30 @@ function toUserResponse(user: any, adminStatus: boolean) {
   };
 }
 
-async function getPotStatusCounts(env: any, userId: string): Promise<PotStatusCounts> {
-  const counts: PotStatusCounts = { active: 0, archived: 0 };
-  const { results } = await env.DB.prepare(`
-    SELECT COALESCE(status, 'active') as status, COUNT(*) as count
-    FROM pots
-    WHERE (
-      user_id = ?
-      OR id IN (SELECT pot_id FROM pot_collaborators WHERE user_id = ?)
-      OR id IN (SELECT pot_id FROM pot_viewers WHERE user_id = ?)
-    )
-    GROUP BY COALESCE(status, 'active')
-  `).bind(userId, userId, userId).all();
+async function getCounters(env: any, userId: string, admin: boolean) {
+  const queries = [
+    env.DB.prepare(`
+      SELECT COALESCE(status, 'active') as status, COUNT(*) as count
+      FROM pots
+      WHERE user_id = ?
+        OR id IN (SELECT pot_id FROM pot_collaborators WHERE user_id = ?)
+        OR id IN (SELECT pot_id FROM pot_viewers WHERE user_id = ?)
+      GROUP BY COALESCE(status, 'active')
+    `).bind(userId, userId, userId),
+    env.DB.prepare("SELECT COUNT(*) as unread_count FROM messages WHERE user_id = ? AND status = 'unread'").bind(userId)
+  ];
+  if (admin) queries.push(env.DB.prepare('SELECT COUNT(*) as unread_count FROM support_emails WHERE read = 0'));
 
-  for (const row of results || []) {
-    const status = String((row as any).status || 'active');
-    if (status === 'archived') {
-      counts.archived = Number((row as any).count || 0);
-    } else {
-      counts.active += Number((row as any).count || 0);
-    }
+  const [pots, messages, support] = await env.DB.batch(queries);
+  const potStatusCounts: PotStatusCounts = { active: 0, archived: 0 };
+  for (const row of pots.results) {
+    potStatusCounts[row.status === 'archived' ? 'archived' : 'active'] += Number(row.count);
   }
-
-  return counts;
-}
-
-async function getUnreadCount(env: any, userId: string): Promise<number> {
-  const unread: any = await env.DB.prepare(`
-    SELECT COUNT(*) as unread_count
-    FROM messages
-    WHERE user_id = ? AND status = 'unread'
-  `).bind(userId).first();
-
-  return Number(unread?.unread_count || 0);
-}
-
-async function getSupportUnreadCount(env: any): Promise<number> {
-  const unread: any = await env.DB.prepare(`
-    SELECT COUNT(*) as unread_count
-    FROM support_emails
-    WHERE read = 0
-  `).first();
-
-  return Number(unread?.unread_count || 0);
+  return {
+    potStatusCounts,
+    unreadCount: Number(messages.results[0].unread_count),
+    supportUnreadCount: Number(support?.results[0].unread_count ?? 0)
+  };
 }
 
 export async function handleBootstrapRequest(
@@ -118,21 +99,18 @@ export async function handleBootstrapRequest(
       return result;
     };
     const adminStatus = await isAdmin(request, env, userId, user);
-    const [potStatusCounts, unreadCount, careReminders, supportUnreadCount] = await Promise.all([
-      measure('counts', () => getPotStatusCounts(env, userId)),
-      measure('messages', () => getUnreadCount(env, userId)),
-      measure('reminders', () => getCareRemindersData(env, userId)),
-      adminStatus ? getSupportUnreadCount(env) : Promise.resolve(0)
+    // Preserve the full response for clients that have not opted into deferred reminders.
+    const defer = new URL(request.url).searchParams.get('reminders') === 'defer';
+    const [counters, careReminders] = await Promise.all([
+      measure('counters', () => getCounters(env, userId, adminStatus)),
+      defer ? undefined : measure('reminders', () => getCareRemindersData(env, userId))
     ]);
 
     return jsonResponse({
       success: true,
       user: toUserResponse(user, adminStatus),
-      potStatusCounts,
-      unreadCount,
-      supportUnreadCount,
-      careReminders,
-      careReminderCount: careReminders.length
+      ...counters,
+      ...(careReminders ? { careReminders, careReminderCount: careReminders.length } : {})
     }, 200, { 'Server-Timing': timings.join(', ') });
   } catch (error) {
     console.error('Bootstrap request error:', error);

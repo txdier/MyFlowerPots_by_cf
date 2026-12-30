@@ -204,12 +204,13 @@ async function handleGetSchedulesByPot(env: any, userId: string, potId: string):
 }
 
 async function handleGetReminders(env: any, userId: string): Promise<Response> {
+    const started = Date.now();
     const reminders = await getCareRemindersData(env, userId);
     return jsonResponse({
         success: true,
         data: reminders,
         count: reminders.length
-    });
+    }, 200, { 'Server-Timing': `reminders;dur=${Date.now() - started}` });
 }
 
 async function handleIgnoreReminders(request: Request, env: any, userId: string): Promise<Response> {

@@ -261,9 +261,18 @@ describe('api regression: authentication and account rules', () => {
     const boot = await api('/api/bootstrap', { token: user.token });
     expect((await expectOk(boot)).user.id).toBe(user.userId);
     const timings = boot.response.headers.get('server-timing') || '';
-    for (const name of ['auth', 'profile', 'counts', 'messages', 'reminders', 'handler', 'total']) {
+    for (const name of ['auth', 'profile', 'counters', 'reminders', 'handler', 'total']) {
       expect(timings).toContain(name + ';dur=');
     }
+    const compact = await api('/api/bootstrap?reminders=defer', { token: user.token });
+    const compactBody = await expectOk(compact);
+    expect(compactBody).not.toHaveProperty('careReminders');
+    expect(compactBody.potStatusCounts).toEqual(boot.json.potStatusCounts);
+    expect(compactBody.unreadCount).toBe(boot.json.unreadCount);
+    expect(compact.response.headers.get('server-timing')).not.toContain('reminders;');
+    const reminders = await api('/api/care-schedules/reminders', { token: user.token });
+    expect((await expectOk(reminders)).data).toEqual(boot.json.careReminders);
+    expect(reminders.response.headers.get('server-timing')).toContain('reminders;dur=');
     const list = await api('/api/pots', { token: user.token });
     await expectOk(list);
     expect(list.response.headers.get('server-timing')).toMatch(/pots;dur=\d+, activity;dur=\d+/);

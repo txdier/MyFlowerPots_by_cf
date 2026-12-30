@@ -64,6 +64,14 @@ const safeStorageRemove = (storage, key) => {
     }
 };
 
+// Only read-only display fields are kept in this tab. A shared epoch invalidates other tabs.
+const PREVIEW_KEY = 'flowerpots_preview_v1';
+const PREVIEW_EPOCH = PREVIEW_KEY + '_epoch';
+const invalidatePreviews = () => {
+    safeStorageRemove(AUTH_LEGACY_STORAGE, PREVIEW_KEY);
+    safeStorageSet(AUTH_PERSISTENT_STORAGE, PREVIEW_EPOCH, String(Date.now()) + Math.random());
+};
+
 const AUTH_STORAGE = {
     migrateLegacy() {
         const persistentToken = safeStorageGet(AUTH_PERSISTENT_STORAGE, AUTH_KEYS.token);
@@ -113,6 +121,7 @@ const AUTH_STORAGE = {
     },
 
     clear() {
+        invalidatePreviews();
         safeStorageRemove(AUTH_LEGACY_STORAGE, AUTH_KEYS.token);
         safeStorageRemove(AUTH_LEGACY_STORAGE, AUTH_KEYS.userId);
         safeStorageRemove(AUTH_LEGACY_STORAGE, AUTH_KEYS.remember);
@@ -392,6 +401,36 @@ class APIClient {
         }
     }
 
+    // Capture the session at request start. Never let a late response repopulate a stale cache.
+    previewSession() {
+        const id = this.userId;
+        const token = this.token;
+        const epoch = safeStorageGet(AUTH_PERSISTENT_STORAGE, PREVIEW_EPOCH);
+        const current = () => id && token && id === AUTH_STORAGE.getUserId() && token === AUTH_STORAGE.getToken()
+            && !this.isTokenExpiringSoon() && epoch === safeStorageGet(AUTH_PERSISTENT_STORAGE, PREVIEW_EPOCH);
+        const read = () => {
+            if (!current()) return [];
+            try {
+                const data = JSON.parse(safeStorageGet(AUTH_LEGACY_STORAGE, PREVIEW_KEY));
+                if (data?.id === id && data.epoch === epoch && Array.isArray(data.entries)) {
+                    return data.entries.filter(e => e.until > Date.now() && Array.isArray(e.items));
+                }
+            } catch { /* Ignore invalid cache data. */ }
+            return [];
+        };
+        return {
+            get: key => read().find(e => e.key === key)?.items || [],
+            put: (key, pots) => {
+                if (!current()) return;
+                const items = pots.filter(p => p.user_id === id && !p.is_collaborator && !p.is_viewer)
+                    .map(({ id, name, image_url, plant_type }) => ({ id, name, image_url, plant_type }));
+                const entries = read().filter(e => e.key !== key).slice(0, 11);
+                if (items.length) entries.unshift({ key, items, until: Date.now() + 300000 });
+                safeStorageSet(AUTH_LEGACY_STORAGE, PREVIEW_KEY, JSON.stringify({ id, epoch, entries }));
+            }
+        };
+    }
+
     bumpPotsCacheVersion() {
         this.potsCacheVersion = Date.now();
         sessionStorage.setItem('pots_cache_version', String(this.potsCacheVersion));
@@ -399,6 +438,7 @@ class APIClient {
 
     // 设置认证令牌
     setToken(token, userId, options = {}) {
+        if (this.userId !== userId || this.token !== token) invalidatePreviews();
         this.token = token || null;
         this.userId = userId || null;
         const tokenRemember = this.parseTokenPayload(this.token)?.remember === true;
@@ -607,6 +647,7 @@ class APIClient {
             this.captureD1Bookmark(response);
 
             if (!response.ok) {
+                if ([401, 403, 404].includes(response.status) && shouldSendAuth) invalidatePreviews();
                 const errorText = await response.text();
                 const contentType = response.headers.get('content-type') || '';
                 let errorData;
@@ -663,6 +704,8 @@ class APIClient {
 	            }
 	
 	            const data = await response.json();
+            if (method !== 'GET' && /^\/api\/(pots|care-records|care-schedules|transfer|share|collaborators|viewers|batch-invites)(\/|$)/.test(endpoint)
+                && !endpoint.endsWith('/activity/read')) invalidatePreviews();
             if (method !== 'GET' && this.affectsPotList(endpoint)) {
                 this.bumpPotsCacheVersion();
             }
@@ -742,8 +785,8 @@ class APIClient {
         return this.request('/api/auth/me');
     }
 
-    async getBootstrap() {
-        return this.request('/api/bootstrap');
+    async getBootstrap(deferReminders = false) {
+        return this.request(deferReminders ? '/api/bootstrap?reminders=defer' : '/api/bootstrap');
     }
 
     async getUserProfile() {

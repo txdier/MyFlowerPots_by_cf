@@ -2,11 +2,21 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { createHash } from "node:crypto";
 import { minify } from "terser";
 
 const checkMode = process.argv.includes("--check");
 
 const jsBuilds = [
+  {
+    input: ["media-utils", "pot-permissions", "archive-utils", "date-utils", "form-utils",
+      "turnstile-utils", "clipboard", "dialog-utils", "pot-navigation"],
+    output: "frontend/js/pot-common.min.js",
+  },
+  {
+    input: ["section-nav-utils", "care-utils", "gallery-utils", "comment-barrage-utils", "cover-utils", "timeline-utils"],
+    output: "frontend/js/pot-detail-tools.min.js",
+  },
   {
     input: "frontend/js/api-client.js",
     output: "frontend/js/api-client.min.js",
@@ -70,7 +80,9 @@ function writeGeneratedFile(file, content) {
 
 async function buildMinifiedJs() {
   for (const build of jsBuilds) {
-    const source = readFileSync(build.input, "utf8");
+    const source = Array.isArray(build.input)
+      ? build.input.map(name => readFileSync(`frontend/js/${name}.js`, "utf8")).join(";\n")
+      : readFileSync(build.input, "utf8");
     const result = await minify(source, {
       compress: {
         passes: 2,
@@ -184,6 +196,18 @@ function minifyCssBlock(block) {
 }
 
 await buildMinifiedJs();
+
+// Keep script and shared style URLs identical across both pages, including on a warm return.
+for (const page of ["index", "pot-detail"]) {
+  const path = `frontend/${page}.html`;
+  const html = readFileSync(path, "utf8").replace(
+    /((?:src|href)=")((?:js\/[A-Za-z0-9./-]+\.js|css\/app\.css))\?v=[^"]+"/g,
+    (_, prefix, asset) => {
+      const hash = createHash("sha256").update(readFileSync("frontend/" + asset)).digest("hex").slice(0, 12);
+      return `${prefix}${asset}?v=${hash}"`;
+    });
+  writeGeneratedFile(path, html);
+}
 for (const iconBuild of iconBuilds) {
   buildIconCss(iconBuild);
 }
