@@ -191,15 +191,16 @@
                         <input ref="potSearchInput" v-model="potSearchQuery" @keydown.esc="closePotSearch" type="text"
                             enterkeyhint="search" placeholder="搜索花盆名称、备注"
                             class="min-w-0 flex-1 bg-transparent text-sm font-semibold text-gray-700 placeholder:text-gray-300 outline-none">
-                        <button v-if="hasPotSearchQuery" @click="clearPotSearch" type="button"
-                            class="w-7 h-7 shrink-0 flex items-center justify-center rounded-full bg-green-50 text-green-500 transition active:scale-90 hover:bg-green-100"
-                            aria-label="清空搜索内容" title="清空搜索内容">
-                            <i class="fa fa-delete-left text-xs"></i>
-                        </button>
-                        <button v-else @click="closePotSearch" type="button"
-                            class="h-7 shrink-0 text-sm text-gray-500 active:text-green-600"
-                            aria-label="关闭搜索" title="关闭搜索">
-                            取消
+                        <button type="button" @click="potSearchQuery ? clearPotSearch() : closePotSearch()"
+                            class="w-7 h-7 shrink-0 flex items-center justify-center rounded-full active:scale-90"
+                            :class="potSearchQuery ? 'text-green-600' : 'text-gray-500'"
+                            :aria-label="potSearchQuery ? '清空搜索内容' : '关闭搜索'"
+                            :title="potSearchQuery ? '清空搜索内容' : '关闭搜索'">
+                            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                                stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                <circle v-if="potSearchQuery" cx="10" cy="10" r="8"></circle>
+                                <path :d="potSearchQuery ? 'M7 7l6 6M13 7l-6 6' : 'M5 5l10 10M15 5L5 15'"></path>
+                            </svg>
                         </button>
                     </div>
                     <div class="relative pointer-events-auto shrink-0">
