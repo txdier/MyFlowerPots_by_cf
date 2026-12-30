@@ -1,4 +1,5 @@
 // Public browser configuration. Never put API tokens or secret keys in this file.
+const isStaging = window.location.hostname === 'test.app.kaside365.com';
 const APP_CONFIG = {
     api: {
         devUrl: 'http://127.0.0.1:8787',
@@ -36,7 +37,7 @@ const APP_CONFIG = {
     },
 
     frontend: {
-        prodUrl: 'https://app.kaside365.com',
+        prodUrl: isStaging ? window.location.origin : 'https://app.kaside365.com',
         devUrl: window.location.origin,
     },
 };
@@ -48,7 +49,7 @@ window.APP_CONFIG = {
     ...APP_CONFIG,
     isDevelopment,
     currentApiUrl: isDevelopment ? APP_CONFIG.api.devUrl : APP_CONFIG.api.prodUrl,
-    turnstileSiteKey: isDevelopment
+    turnstileSiteKey: isDevelopment || isStaging
         ? APP_CONFIG.turnstile.devSiteKey
         : APP_CONFIG.turnstile.siteKey,
     getApiEndpoint: (path) => {

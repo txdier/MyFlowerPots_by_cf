@@ -16,6 +16,23 @@ function createAssetsResponse(html = '<!DOCTYPE html><html><head></head><body>ok
 }
 
 describe('worker entrypoint', () => {
+  it('serves only generated staging images on the configured host', async () => {
+    const origin = 'https://test.app.kaside365.com';
+    const get = vi.fn(async () => ({ body: 'test image', httpMetadata: { contentType: 'image/png' } }));
+    const env = { APP_ENV: 'staging', APP_BASE_URL: origin, STATIC_BUCKET: { get } };
+    const fetchImage = (key: string, host = origin) => worker.fetch(
+      new Request(host + '/api/staging-media/' + key), env, createExecutionContext());
+    const key = 'timeline/abc-123/pot-1/image_12345_abcdef.png';
+    expect((await fetchImage(key, 'https://app.kaside365.com')).status).toBe(403);
+    expect((await fetchImage('support/private/image_12345_abcdef.png')).status).toBe(404);
+    expect(get).not.toHaveBeenCalled();
+    const response = await fetchImage(key);
+    expect(get).toHaveBeenCalledWith(key);
+    expect(response.headers.get('Content-Type')).toBe('image/png');
+    expect(response.headers.get('Cache-Control')).toContain('private');
+    expect(await response.text()).toBe('test image');
+  });
+
   it('responds to CORS preflight requests', async () => {
     const response = await worker.fetch(
       new Request('https://example.test/api/pots', { method: 'OPTIONS' }),

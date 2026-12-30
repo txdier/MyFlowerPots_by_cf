@@ -67,6 +67,7 @@ GitHub Actions 工作流位于 `.github/workflows/deploy.yml`：
 
 - Pull Request 和任意分支 push：执行 `npm ci` 和 `npm run verify:full`，不发布。
 - `main` 分支 push：完整验证通过后，依次记录 D1 Time Travel bookmark、执行远端 migrations、构建并部署 Worker。
+- `staging` 分支 push：验证后只迁移预发布 D1 并部署到 [预发布站点](https://test.app.kaside365.com)。本地用 `npm run check:staging` 检查打包，手动发布用 `npm run deploy:staging`。详见[预发布说明](./docs/DEPLOYMENT.md#staging)。
 - 生产部署串行执行，不会让两个 D1 migration/Worker 发布同时运行。
 
 仓库管理员需要在 GitHub Actions Secrets 中配置：

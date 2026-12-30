@@ -113,10 +113,13 @@ async function handleImageUpload(request: Request, env: any, token: string | nul
       });
 
       // 使用自定义域名生成URL
-      imageUrl = `https://img.kaside365.com/${objectKey}`;
+      imageUrl = env.APP_ENV === 'staging'
+        ? `${env.APP_BASE_URL}/api/staging-media/${objectKey}`
+        : `https://img.kaside365.com/${objectKey}`;
 
     } catch (uploadError) {
       console.error('R2上传失败:', uploadError);
+      if (env.APP_ENV === 'staging') return errorResponse('Staging R2 upload failed', 502);
       // 上传失败时返回站内占位图，避免前端请求外部失效域名
       imageUrl = fallbackImageUrl;
     }

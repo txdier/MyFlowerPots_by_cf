@@ -21,6 +21,7 @@ node_modules/
 
 # Caches & Temp
 .wrangler/
+wrangler.staging.generated.json
 Temp/
 output/
 backups/

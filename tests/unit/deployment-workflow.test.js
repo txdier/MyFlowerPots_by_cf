@@ -18,7 +18,8 @@ describe('deployment workflow contract', () => {
     expect(wrangler).not.toMatch(/^\[ai\]/m);
     expect(wrangler).not.toMatch(/^\[vars\]/m);
     expect(frontendConfig).toContain("siteKey: '0x4AAAAAADFSu3-u_W_mUeJ4'");
-    expect(frontendConfig).toContain("prodUrl: 'https://app.kaside365.com'");
+    expect(frontendConfig).toContain("prodUrl: isStaging ? window.location.origin : 'https://app.kaside365.com'");
+    expect(frontendConfig).toContain("window.location.hostname === 'test.app.kaside365.com'");
   });
 
   it('verifies every change and deploys production only after D1 migration', () => {
@@ -39,7 +40,14 @@ describe('deployment workflow contract', () => {
     expect(workflow).toContain("github.ref == 'refs/heads/main'");
     expect(workflow).toContain('cancel-in-progress: false');
     expect(workflow).toContain('npm run deploy');
-    expect(workflow.indexOf('d1 migrations apply')).toBeLessThan(workflow.indexOf('npm run deploy'));
+    const production = workflow.split('\n  deploy:')[1];
+    expect(production).toContain("github.ref == 'refs/heads/main'");
+    expect(production).toMatch(/d1 migrations apply[\s\S]+run: npm run deploy\s*$/m);
+    const staging = workflow.split('\n  staging:')[1].split('\n  deploy:')[0];
+    expect(staging).toContain("github.ref == 'refs/heads/staging'");
+    expect(staging).toContain('needs: verify');
+    expect(staging).toContain('npm run deploy:staging');
+    expect(staging).not.toContain('refs/heads/main');
   });
 
   it('uses one Tailwind CLI version for reproducible CSS builds', () => {

@@ -190,6 +190,28 @@ export default {
       const url = new URL(request.url);
       let path = url.pathname; // 使用let而不是const
 
+      if (env.APP_ENV === 'staging') {
+        if (url.origin !== env.APP_BASE_URL) return new Response(null, { status: 403 });
+        if (path.startsWith('/api/staging-media/')) {
+          const key = path.slice('/api/staging-media/'.length);
+          // Only expose generated image paths, never support email attachments.
+          if (!['GET', 'HEAD'].includes(request.method) ||
+              !/^(?:(?:pots|general)\/[\w-]+|(?:timeline|care)\/[\w-]+\/[\w-]+)\/image_\d+_[a-z0-9]+\.(jpeg|png|gif|webp)$/.test(key)) {
+            return new Response(null, { status: 404 });
+          }
+          const object = await env.STATIC_BUCKET.get(key);
+          if (!object) return new Response(null, { status: 404 });
+          return new Response(request.method === 'HEAD' ? null : object.body, {
+            headers: {
+              'Content-Type': object.httpMetadata?.contentType || 'application/octet-stream',
+              'Cache-Control': 'private, no-store',
+              'Content-Security-Policy': "default-src 'none'",
+              'X-Content-Type-Options': 'nosniff',
+            },
+          });
+        }
+      }
+
       // Handle CORS preflight requests
       if (request.method === 'OPTIONS') {
         return corsResponse();

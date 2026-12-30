@@ -16,16 +16,18 @@ export function isDefaultImage(url: string): boolean {
   return DEFAULT_IMAGES.some(defaultImg => url.includes(defaultImg));
 }
 
-export function extractObjectKeyFromUrl(url: string): string | null {
+export function extractObjectKeyFromUrl(url: string, stagingOrigin?: string): string | null {
   if (!url) return null;
 
   try {
     const urlObj = new URL(url);
-    if (urlObj.hostname !== R2_MEDIA_HOSTNAME) {
+    const prefix = stagingOrigin ? '/api/staging-media/' : '/';
+    if (stagingOrigin ? urlObj.origin !== stagingOrigin || !urlObj.pathname.startsWith(prefix)
+      : urlObj.hostname !== R2_MEDIA_HOSTNAME) {
       return null;
     }
 
-    const objectKey = urlObj.pathname.replace(/^\/+/, '');
+    const objectKey = urlObj.pathname.slice(prefix.length);
     if (!objectKey || objectKey.includes('\\')) {
       return null;
     }
@@ -123,9 +125,9 @@ export async function deleteFilesFromR2(
   return { success, failed };
 }
 
-export function extractObjectKeysFromUrls(urls: string[], scope: R2DeleteScope = {}): string[] {
+export function extractObjectKeysFromUrls(urls: string[], scope: R2DeleteScope = {}, stagingOrigin?: string): string[] {
   return urls
-    .map(url => extractObjectKeyFromUrl(url))
+    .map(url => extractObjectKeyFromUrl(url, stagingOrigin))
     .filter((key): key is string => (
       key !== null &&
       !isDefaultImage(key) &&
@@ -163,7 +165,8 @@ export async function deleteImagesFromR2(
   value: unknown,
   scope: R2DeleteScope = {}
 ): Promise<{ success: number; failed: number }> {
-  const objectKeys = extractObjectKeysFromUrls(normalizeImageUrls(value), scope);
+  const objectKeys = extractObjectKeysFromUrls(normalizeImageUrls(value), scope,
+    env.APP_ENV === 'staging' ? env.APP_BASE_URL : undefined);
   return deleteFilesFromR2(env, objectKeys);
 }
 
@@ -253,8 +256,7 @@ export async function deleteMediaFromR2(
   value: unknown,
   scope: R2DeleteScope = {}
 ): Promise<{ success: number; failed: number }> {
-  const objectKeys = extractObjectKeysFromUrls(normalizeImageUrls(value), scope);
-  return deleteFilesFromR2(env, objectKeys);
+  return deleteImagesFromR2(env, value, scope);
 }
 
 export async function collectUserImageUrls(env: any, userId: string): Promise<string[]> {
