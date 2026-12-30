@@ -388,6 +388,7 @@
                 const shouldHideFloatingChrome = computed(() => !!(
                     showPlantModal.value ||
                     showAddTimelineModal.value ||
+                    !!careDraft.value ||
                     showShareModal.value ||
                     showPublicShareModal.value ||
                     showMembersModal.value ||
@@ -780,6 +781,13 @@
                 const startBackgroundDetailLoads = () => {
                     if (!pot.value) return;
 
+                    // Reserve the actual sections before the idle callback so they never flash an empty state.
+                    isPlantInfoLoading.value = !!pot.value.name;
+                    if (canLoadPrivateDetailData()) {
+                        isCareRecordsLoading.value = true;
+                        isTimelineRecordsLoading.value = true;
+                        isCareSchedulesLoading.value = !!canShowCareSchedules.value;
+                    }
                     runWhenIdle(() => {
                         if (canLoadPrivateDetailData()) {
                             loadDetailBundle().catch(err => {
@@ -1296,11 +1304,7 @@
                 const syncActiveCareDetails = () => {
                     if (!activeCareDate.value) return;
                     const group = groupedCareRecords.value.find(g => g.date === activeCareDate.value);
-                    if (group && group.records.length > 0) {
-                        currentSheetGroup.value = { ...group };
-                    } else {
-                        closeCareDetails();
-                    }
+                    if (!group?.records.length) closeCareDetails();
                 };
 
                 const normalizeScheduleInterval = (value) => {
@@ -1495,7 +1499,9 @@
                     }
                 };
 
+                let bundleVersion = 0;
                 const loadDetailBundle = async () => {
+                    const version = ++bundleVersion;
                     if (!potId.value) return;
                     isCareRecordsLoading.value = true;
                     isTimelineRecordsLoading.value = true;
@@ -1504,15 +1510,17 @@
                     isCommentsLoading.value = true;
                     try {
                         const res = await apiClient.getPotDetailBundle(potId.value);
-                        if (res.success && res.data) {
-                            applyDetailBundleData(res.data);
-                        }
+                        if (version !== bundleVersion) return;
+                        if (!res.success || !res.data) throw new Error('详情刷新失败');
+                        applyDetailBundleData(res.data);
                     } finally {
-                        isCareRecordsLoading.value = false;
-                        isTimelineRecordsLoading.value = false;
-                        isPotStatsLoading.value = false;
-                        isCareSchedulesLoading.value = false;
-                        isCommentsLoading.value = false;
+                        if (version === bundleVersion) {
+                            isCareRecordsLoading.value = false;
+                            isTimelineRecordsLoading.value = false;
+                            isPotStatsLoading.value = false;
+                            isCareSchedulesLoading.value = false;
+                            isCommentsLoading.value = false;
+                        }
                     }
                 };
 
@@ -1624,7 +1632,8 @@
                     if (!careRecords.value || !careRecords.value.length) return [];
                     const groups = {};
                     careRecords.value.forEach(r => {
-                        const d = formatDate(r.care_date || r.date);
+                        const rawDate = r.care_date || r.date;
+                        const d = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : formatDate(rawDate);
                         if (!groups[d]) groups[d] = [];
                         groups[d].push(r);
                     });
@@ -1657,9 +1666,123 @@
                     activeCareDate.value = null;
                 };
 
-                const goAddCarePageWithDate = (date) => {
-                    if (isReadOnly.value) return;
-                    window.location.href = `care-record?potId=${potId.value}&date=${date}`;
+                const careDraft = ref(null);
+                const careFileInput = ref(null);
+                const careBusy = ref('');
+                const careError = ref('');
+                const careOptions = computed(() => {
+                    const items = [
+                        ...MyFlowerPotsCare.builtInCareTypes,
+                        { value: 'other', label: '其他', icon: 'fa fa-ellipsis-h' }
+                    ];
+                    const recent = MyFlowerPotsCare.buildDynamicCareTypeOptions({
+                        schedules: careSchedules.value, records: careRecords.value
+                    });
+                    for (const option of [careDraft.value?.original, ...recent]) {
+                        if (option && !items.some(item => item.value === option.value)) items.push(option);
+                    }
+                    return items;
+                });
+
+                const openCareEditor = async (date, record = null) => {
+                    if (!pot.value || isReadOnly.value || careBusy.value || isLoading.value) return;
+                    closeCareDetails();
+                    careError.value = '';
+                    const type = record && (MyFlowerPotsCare.isBuiltInCareType(record.type)
+                        ? MyFlowerPotsCare.normalizeCareType(record.type) : record.type);
+                    careDraft.value = {
+                        id: record?.id, date: date || MyFlowerPotsDate.getLocalDateString(),
+                        types: type ? [type] : [],
+                        original: type && { value: type, label: record.action || type, icon: 'fa fa-clipboard-check' },
+                        custom: type === 'other' ? (record.action || '') : '',
+                        description: record?.description || '', images: []
+                    };
+                    if (!record) return;
+                    try {
+                        let source = record;
+                        // The standalone list response omits image fields. Never erase unseen photos on edit.
+                        if (!('imageUrl' in source || 'image_url' in source)) {
+                            careBusy.value = '正在读取照片…';
+                            const result = await apiClient.getCareRecordDetail(record.id);
+                            if (!result.success || result.data?.potId !== potId.value) throw new Error();
+                            source = result.data;
+                        }
+                        careDraft.value.images = MyFlowerPotsMedia.parseImageList(source.imageUrl ?? source.image_url)
+                            .map(url => ({ url }));
+                    } catch {
+                        careDraft.value = null;
+                        showAlert('未能读取原记录，请稍后再试。');
+                    } finally {
+                        careBusy.value = '';
+                    }
+                };
+
+                const closeCareEditor = () => {
+                    if (!careBusy.value) careDraft.value = null;
+                };
+                const toggleCareOption = (value) => {
+                    const draft = careDraft.value;
+                    if (draft.id) draft.types = [value];
+                    else if (draft.types.includes(value)) draft.types = draft.types.filter(item => item !== value);
+                    else draft.types.push(value);
+                };
+                const selectCareImages = async (event) => {
+                    if (careBusy.value) return;
+                    careBusy.value = '正在处理照片…';
+                    careError.value = '';
+                    try {
+                        const images = careDraft.value.images;
+                        images.push(...await MyFlowerPotsMedia.selectImages(event, { limit: 9 - images.length }));
+                    } catch {
+                        careError.value = '照片读取失败，请重新选择。';
+                    } finally {
+                        careBusy.value = '';
+                    }
+                };
+
+                const saveCareDraft = async () => {
+                    const draft = careDraft.value;
+                    if (!draft || careBusy.value || !draft.date || !draft.types.length) return;
+                    if (isReadOnly.value || !apiClient.userId) {
+                        careError.value = '当前没有修改养护记录的权限。';
+                        return;
+                    }
+                    careBusy.value = '正在保存…';
+                    careError.value = '';
+                    try {
+                        const actions = draft.types.map(type => type === 'other'
+                            ? draft.custom.trim() || '其他'
+                            : careOptions.value.find(item => item.value === type)?.label || type);
+                        for (const image of draft.images) {
+                            if (image.url) continue;
+                            const [url] = await MyFlowerPotsMedia.uploadImages(apiClient, [image], {
+                                potId: potId.value, uploadType: 'care'
+                            });
+                            if (!url) throw new Error('照片上传失败，请重试。');
+                            image.url = url;
+                        }
+                        const payload = {
+                            potId: potId.value, careDate: draft.date, description: draft.description,
+                            imageUrls: draft.images.map(image => image.url)
+                        };
+                        const result = draft.id
+                            ? await apiClient.updateCareRecord(draft.id, { ...payload, type: draft.types[0], action: actions[0] })
+                            : await apiClient.createCareRecord({ ...payload, types: draft.types, actions });
+                        if (!result.success) throw new Error(result.error || '保存失败，请重试。');
+                        careDraft.value = null;
+                        carePanelActiveTab.value = 'records';
+                    } catch (err) {
+                        careError.value = err.message || '保存失败，请重试。';
+                        return;
+                    } finally {
+                        careBusy.value = '';
+                    }
+                    // A refresh failure must not prompt a second submission of an already saved record.
+                    try {
+                        await loadDetailBundle();
+                    } catch {
+                        showAlert('记录已保存，刷新详情失败，请稍后重新打开。');
+                    }
                 };
 
                 const sortedTimelineRecords = computed(() => {
@@ -2006,12 +2129,6 @@
                     }
                 };
 
-                // 编辑记录
-                const editRecord = (record) => {
-                    if (isReadOnly.value) return;
-                    window.location.href = `care-record?id=${record.id}`;
-                };
-
                 // 删除记录
                 const deleteRecord = async (record) => {
                     if (isReadOnly.value) return;
@@ -2166,12 +2283,8 @@
                     if (isReadOnly.value) return;
                     window.location.href = `edit-pot?id=${potId.value}`;
                 };
-                const goAddCarePage = () => {
-                    if (isReadOnly.value) return;
-                    window.location.href = `care-record?potId=${potId.value}`;
-                };
                 const showCarePanelAddButton = computed(() =>
-                    !isReadOnly.value &&
+                    !!pot.value && !isLoading.value && !isReadOnly.value &&
                     (
                         carePanelActiveTab.value === 'records' ||
                         (carePanelActiveTab.value === 'schedules' && canShowCareSchedules.value)
@@ -2186,7 +2299,7 @@
                         openAddScheduleModal();
                         return;
                     }
-                    goAddCarePage();
+                    openCareEditor();
                 };
                 const goCreatePot = () => window.location.href = '/';
 
@@ -3105,7 +3218,10 @@
                 // 已经移动到上方的 onMounted 中了
 
                 const imgUrl = MyFlowerPotsMedia.imgUrl;
-                const heroImageSrc = computed(() => imgUrl(pot.value?.image_url, 800, 512) || fallbackPotImage);
+                const heroImageSrc = computed(() => {
+                    const source = isLoading.value ? previewPot.value : pot.value;
+                    return imgUrl(source?.image_url, 800, 512) || fallbackPotImage;
+                });
 
                 watch(heroImageSrc, () => {
                     heroImageLoaded.value = false;
@@ -3187,7 +3303,7 @@
                     coverNotice, isCoverUpdating, shouldShowCoverAction, canSetCover, isCurrentCover, setCurrentPreviewAsCover, undoCoverChange,
                     newTimeline, sortedTimelineRecords, visibleTimelineRecords, isTimelineDesc,
                     hasDetailActivityNotice, detailActivityNoticeText, isTimelineActivityNew, getTimelineActivityLabel,
-                    goBack, goEditPage, goAddCarePage, goCreatePot, confirmDeletePot, openArchiveModal, closeArchiveModal,
+                    goBack, goEditPage, goCreatePot, confirmDeletePot, openArchiveModal, closeArchiveModal,
                     archiveCurrentPot, restoreArchivedPot, showArchiveModal, isArchiveLoading, archiveForm, archiveReasons,
                     archiveImageCount, triggerArchiveFileInput, onArchiveFilesSelected, removeArchiveImage,
                     openGallery, closeGallery, prevImg, nextImg, toggleTimelineSort,
@@ -3196,7 +3312,8 @@
                     triggerFileInput, onFilesSelected, removeExistingTimelineImage, removeNewImage, saveTimelineRecord, confirmDeleteTimeline,
                     formatDate, formatCommentTime, getImages, getCareTypeIcon, getCareTypeColor, getCareTypeLabel,
                     imgUrl, groupedCareRecords, activeCareDate, currentSheetGroup,
-                    showCareDetails, closeCareDetails, goAddCarePageWithDate,
+                    showCareDetails, closeCareDetails, openCareEditor, closeCareEditor, careOptions,
+                    careFileInput, careDraft, careBusy, careError, toggleCareOption, selectCareImages, saveCareDraft,
                     plantInfoActiveTab, showFullPlantInfo, showFullCareTips, plantInfoGroups, careTipsGroups,
                     statsWaterCount, statsFertilizeCount, statsCareCount, growthDurationDays, growthDurationText,
                     careSchedules, carePanelActiveTab, showCarePanelAddButton, carePanelAddLabel, handleCarePanelAdd,
@@ -3206,7 +3323,7 @@
                     loadCareSchedules, saveNewSchedule, toggleScheduleEnabled, deleteSchedule, updateScheduleInterval,
                     openAddScheduleModal, openEditScheduleModal, closeScheduleModal,
                     getScheduleTypeStyle, getScheduleTypeName, getScheduleProgressMeta, scrollToSection, sectionTabs, activeSection,
-                    editRecord, deleteRecord, viewAllRecords, viewAllTimelines, confirmingDeleteId,
+                    deleteRecord, viewAllRecords, viewAllTimelines, confirmingDeleteId,
                     cancelTransfer, rejectTransfer, acceptTransfer,
                     // 分享与协作
                     showShareModal, showMembersModal, showMemberInviteModal, showTransferModal,

@@ -35,7 +35,7 @@
     <script src="js/api-client.min.js?v=aad4fbb51c81" defer></script>
     <script src="js/pot-common.min.js?v=d359e812a640" defer></script>
     <script src="js/pot-detail-tools.min.js?v=fc3e8b9af12a" defer></script>
-    <script src="js/pages/pot-detail-page.min.js?v=f76bc039b683" defer></script>
+    <script src="js/pages/pot-detail-page.min.js?v=38aa07d82b94" defer></script>
     <script>
         (() => {
             const loadDiagnostics = () => {
@@ -69,7 +69,7 @@
                 </div>
                 <!-- 居中标题 -->
                 <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <h1 class="text-base sm:text-lg font-black text-gray-800">{{ pot?.name || '花盆详情' }}</h1>
+                    <h1 class="text-base sm:text-lg font-black text-gray-800">{{ pot?.name || previewPot?.name || '花盆详情' }}</h1>
                 </div>
                 <!-- 右侧按钮组 -->
                 <div class="z-10 ml-auto flex items-center gap-1">
@@ -124,7 +124,7 @@
         </div>
 
         <!-- 页内导航（摘要跳转） -->
-        <div v-if="!isLoading && pot" class="container sticky top-16 z-40 bg-gray-50/95 backdrop-blur-sm py-2"
+        <div v-if="isLoading || pot" :inert="isLoading" class="container sticky top-16 z-40 bg-gray-50/95 backdrop-blur-sm py-2"
             :class="shouldHideFloatingChrome ? 'opacity-0 pointer-events-none' : 'opacity-100'">
             <div class="flex items-center gap-1 bg-white/80 border border-gray-100 rounded-2xl p-1 shadow-sm">
                 <button v-for="tab in sectionTabs" :key="tab.key" type="button"
@@ -146,183 +146,16 @@
 
         <!-- 主内容区域 -->
         <main class="main pb-20">
-            <!-- 骨架屏加载状态 (Skeleton Screen) -->
-            <section v-if="isLoading && previewPot" class="container py-5" aria-busy="true">
-                <div class="bg-white rounded-3xl shadow-sm overflow-hidden">
-                    <img :src="imgUrl(previewPot.image_url, 800, 512) || 'assets/images/icons/icons-default-pot.png'"
-                        class="w-full h-56 md:h-72 object-cover" alt="" fetchpriority="high">
-                    <div class="p-6 space-y-4">
-                        <h2 class="text-2xl font-black text-gray-800">{{ previewPot.name }}</h2>
-                        <p class="text-gray-400 text-sm">{{ previewPot.plant_type }} · 正在同步…</p>
-                    </div>
-                </div>
-            </section>
-            <div v-else-if="isLoading" class="container py-5 space-y-5 animate-pulse">
-                <div class="bg-white rounded-3xl shadow-sm overflow-hidden border border-gray-50">
-                    <div class="bg-gray-200 h-56 md:h-72 w-full"></div>
-                    <div class="p-6 space-y-4">
-                        <div class="flex items-center gap-3">
-                            <div class="h-7 bg-gray-200 rounded-xl w-40"></div>
-                            <div class="h-6 bg-gray-200 rounded-lg w-20"></div>
-                        </div>
-                        <div class="space-y-3">
-                            <div class="flex items-center gap-3">
-                                <div class="h-4 bg-gray-200 rounded w-20 shrink-0"></div>
-                                <div class="h-4 bg-gray-200 rounded w-32"></div>
-                            </div>
-                            <div class="flex items-center gap-3">
-                                <div class="h-4 bg-gray-200 rounded w-20 shrink-0"></div>
-                                <div class="h-4 bg-gray-200 rounded w-48"></div>
-                            </div>
-                        </div>
-                        <div class="pt-3 border-t border-gray-100">
-                            <div class="h-14 bg-gray-100 rounded-2xl"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-3xl shadow-sm border border-gray-50 overflow-hidden">
-                    <div class="px-6 pt-5 border-b border-gray-50">
-                        <div class="flex gap-6">
-                            <div class="h-10 bg-gray-200 rounded-t-xl w-24"></div>
-                            <div class="h-10 bg-gray-100 rounded-t-xl w-24"></div>
-                        </div>
-                    </div>
-                    <div class="p-6 space-y-4">
-                        <div class="h-4 bg-gray-200 rounded w-3/4"></div>
-                        <div class="h-4 bg-gray-200 rounded w-5/6"></div>
-                        <div class="h-4 bg-gray-200 rounded w-2/3"></div>
-                        <div class="h-10 bg-gray-100 rounded-full w-36 mx-auto mt-6"></div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-3xl shadow-sm border border-gray-50 overflow-hidden">
-                    <div class="p-6 flex justify-between items-center border-b border-gray-50">
-                        <div class="h-6 bg-gray-200 rounded-xl w-28"></div>
-                        <div class="h-8 bg-gray-100 rounded-full w-16"></div>
-                    </div>
-                    <div class="p-6 space-y-4">
-                        <div class="flex items-center justify-between gap-3 p-3 bg-gray-50 rounded-2xl">
-                            <div class="flex items-center gap-3 flex-1">
-                                <div class="w-10 h-10 rounded-2xl bg-gray-200 shrink-0"></div>
-                                <div class="flex-1 space-y-2">
-                                    <div class="h-4 bg-gray-200 rounded w-28"></div>
-                                    <div class="h-3 bg-gray-200 rounded w-20"></div>
-                                </div>
-                            </div>
-                            <div class="w-12 h-7 rounded-full bg-gray-200"></div>
-                        </div>
-                        <div class="flex items-center justify-between gap-3 p-3 bg-gray-50 rounded-2xl">
-                            <div class="flex items-center gap-3 flex-1">
-                                <div class="w-10 h-10 rounded-2xl bg-gray-200 shrink-0"></div>
-                                <div class="flex-1 space-y-2">
-                                    <div class="h-4 bg-gray-200 rounded w-24"></div>
-                                    <div class="h-3 bg-gray-200 rounded w-24"></div>
-                                </div>
-                            </div>
-                            <div class="w-12 h-7 rounded-full bg-gray-200"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-3xl shadow-sm border border-gray-50 overflow-hidden">
-                    <div class="p-6 flex justify-between items-center border-b border-gray-50">
-                        <div class="h-6 bg-gray-200 rounded-xl w-28"></div>
-                        <div class="h-8 bg-gray-100 rounded-full w-20"></div>
-                    </div>
-                    <div class="px-6 py-4 bg-gray-50/50 border-b border-gray-50">
-                        <div class="grid grid-cols-3 gap-3">
-                            <div class="h-20 bg-white rounded-2xl border border-gray-50"></div>
-                            <div class="h-20 bg-white rounded-2xl border border-gray-50"></div>
-                            <div class="h-20 bg-white rounded-2xl border border-gray-50"></div>
-                        </div>
-                    </div>
-                    <div class="divide-y divide-gray-50">
-                        <div class="py-4 px-6 flex items-center justify-between">
-                            <div class="space-y-2">
-                                <div class="h-4 bg-gray-200 rounded w-24"></div>
-                                <div class="h-3 bg-gray-200 rounded w-40"></div>
-                            </div>
-                            <div class="w-4 h-4 bg-gray-100 rounded"></div>
-                        </div>
-                        <div class="py-4 px-6 flex items-center justify-between">
-                            <div class="space-y-2">
-                                <div class="h-4 bg-gray-200 rounded w-24"></div>
-                                <div class="h-3 bg-gray-200 rounded w-32"></div>
-                            </div>
-                            <div class="w-4 h-4 bg-gray-100 rounded"></div>
-                        </div>
-                        <div class="py-4 px-6 flex items-center justify-between">
-                            <div class="space-y-2">
-                                <div class="h-4 bg-gray-200 rounded w-24"></div>
-                                <div class="h-3 bg-gray-200 rounded w-36"></div>
-                            </div>
-                            <div class="w-4 h-4 bg-gray-100 rounded"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-3xl shadow-sm border border-gray-50 overflow-hidden">
-                    <div class="p-6 flex justify-between items-center border-b border-gray-50">
-                        <div class="h-6 bg-gray-200 rounded-xl w-28"></div>
-                        <div class="h-8 bg-gray-100 rounded-full w-24"></div>
-                    </div>
-                    <div class="p-6 space-y-6">
-                        <div class="relative pl-6 border-l-2 border-gray-100">
-                            <div class="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-gray-200"></div>
-                            <div class="space-y-3">
-                                <div class="h-4 bg-gray-200 rounded w-24"></div>
-                                <div class="h-4 bg-gray-200 rounded w-5/6"></div>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <div class="aspect-square rounded-2xl bg-gray-200"></div>
-                                    <div class="aspect-square rounded-2xl bg-gray-200"></div>
-                                    <div class="aspect-square rounded-2xl bg-gray-200"></div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="relative pl-6 border-l-2 border-gray-100">
-                            <div class="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-gray-200"></div>
-                            <div class="space-y-3">
-                                <div class="h-4 bg-gray-200 rounded w-24"></div>
-                                <div class="h-4 bg-gray-200 rounded w-2/3"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div v-else-if="pendingInvitePrompt" class="container py-6">
-                <section class="rounded-lg border border-gray-100 bg-white px-6 py-8 text-center shadow-sm">
-                    <div
-                        class="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-green-50 text-xl text-green-600">
-                        <i class="fa" :class="pendingInvitePrompt.icon"></i>
-                    </div>
-                    <h2 class="mt-5 text-2xl font-black text-gray-900">{{ pendingInvitePrompt.title }}</h2>
-                    <p class="mx-auto mt-3 max-w-sm text-sm leading-7 text-gray-500">{{ pendingInvitePrompt.lead }}</p>
-                    <div class="mx-auto mt-6 grid max-w-sm gap-3 sm:grid-cols-2">
-                        <button type="button" @click="openInviteLogin"
-                            class="inline-flex items-center justify-center rounded-md bg-green-500 px-4 py-3 text-sm font-bold text-white transition active:scale-95">
-                            去登录
-                        </button>
-                        <button type="button" @click="openInviteRegister"
-                            class="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-700 transition active:scale-95">
-                            注册账号
-                        </button>
-                    </div>
-                </section>
-            </div>
-
-            <!-- 内容区域 -->
-            <div v-if="!isLoading && pot" class="container py-6 space-y-6">
+            <div v-if="isLoading || pot" class="container py-6 space-y-6" :aria-busy="isLoading" :inert="isLoading">
                 <!-- 1. 花盆基本信息卡片 -->
                 <div id="section-overview" class="bg-white rounded-3xl shadow-sm overflow-hidden border border-gray-50">
                     <div class="relative h-56 md:h-72">
-                        <div class="absolute inset-0 bg-gray-100"></div>
-                        <img :src="heroImageSrc" decoding="async" fetchpriority="high"
+                        <div class="absolute inset-0 bg-gray-100" :class="{ 'animate-pulse': !heroImageLoaded }"></div>
+                        <img v-if="!isLoading || previewPot?.image_url" :src="heroImageSrc" decoding="async" fetchpriority="high"
                             class="absolute inset-0 block w-full h-full object-cover transition-opacity duration-300"
                             :class="heroImageLoaded ? 'opacity-100' : 'opacity-0'" @load="handleHeroImageLoad"
                             @error="handleHeroImageError">
-                        <div v-if="shouldShowCommentDanmaku && barrageComments.length > 0"
+                        <div v-if="!isLoading && shouldShowCommentDanmaku && barrageComments.length > 0"
                             class="absolute inset-0 overflow-hidden pointer-events-none">
                             <div v-for="item in barrageComments" :key="item.key" class="comment-barrage-item"
                                 :style="item.style">
@@ -340,7 +173,20 @@
                             </div>
                         </div>
                     </div>
-                    <div class="p-6 space-y-4">
+                    <div v-if="isLoading" aria-label="正在加载花盆详情">
+                        <div class="p-6 space-y-4">
+                            <h2 v-if="previewPot" class="text-2xl font-black text-gray-800 tracking-tight">{{ previewPot.name }}</h2>
+                            <div v-else class="h-8 w-40 bg-gray-200 rounded-xl animate-pulse"></div>
+                            <div class="flex flex-col gap-2 text-sm">
+                                <div v-for="(label, i) in ['种植日期', '生长时间', '花盆备注']" :key="label"
+                                    class="flex items-center gap-2">
+                                    <span class="text-gray-900 font-bold shrink-0 w-20">{{ label }}：</span>
+                                    <span class="h-3 rounded-full bg-gray-100 animate-pulse" :class="['w-24','w-32','w-16'][i]"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div v-else class="p-6 space-y-4">
                         <div class="flex items-center gap-2">
                             <h2 class="text-2xl font-black text-gray-800 tracking-tight">{{ pot.name }}</h2>
                             <span v-if="isArchived"
@@ -390,6 +236,19 @@
                 </div>
 
                 <!-- 植物信息 -->
+                <div v-if="!plantInfo && (isLoading || isPlantInfoLoading)" aria-busy="true"
+                    class="bg-white rounded-3xl shadow-sm border border-gray-50 overflow-hidden">
+                    <div class="px-6 pt-5 flex border-b border-gray-50">
+                        <div v-for="label in ['基本信息', '养护建议']" :key="label"
+                            class="flex-1 text-center py-3 text-sm font-black text-gray-400">{{ label }}</div>
+                    </div>
+                    <div class="p-6 space-y-3.5 animate-pulse">
+                        <div v-for="width in ['w-32','w-24','w-40']" :key="width" class="flex items-center gap-2 h-5">
+                            <div class="w-20 h-3 rounded-full bg-gray-200"></div>
+                            <div class="h-3 rounded-full bg-gray-100" :class="width"></div>
+                        </div>
+                    </div>
+                </div>
                 <div v-if="plantInfo" class="bg-white rounded-3xl shadow-sm border border-gray-50 overflow-hidden">
                     <div class="px-6 pt-5 border-b border-gray-50">
                         <div class="flex">
@@ -500,7 +359,7 @@
                                     <i class="fa fa-history"></i>
                                     养护历史
                                 </button>
-                                <button v-if="canShowCareSchedules" @click="carePanelActiveTab = 'schedules'"
+                                <button v-if="canShowCareSchedules || (isLoading && previewPot)" @click="carePanelActiveTab = 'schedules'"
                                     class="flex-1 py-4 text-sm font-black border-b-2 transition flex items-center justify-center gap-2"
                                     :class="carePanelActiveTab === 'schedules' ? 'text-purple-500 border-purple-400' : 'text-gray-400 border-transparent'">
                                     <i class="fa fa-clock"></i>
@@ -517,68 +376,13 @@
                     </div>
 
                     <div v-show="carePanelActiveTab === 'records'">
-                        <!--
-                        <div v-if="!isReadOnly" class="px-6 py-4 flex justify-end border-b border-gray-50">
-                            <button @click="goAddCarePage"
-                                class="bg-orange-400 text-white px-4 py-1.5 rounded-full text-xs font-black shadow-lg shadow-orange-100 active:scale-95 transition">
-                                新增养护
-                            </button>
-                        </div>
-                        -->
-
-                        <!--
-                        <div v-if="potStats && careRecords?.length > 0"
-                            class="px-6 py-4 bg-gray-50/50 border-b border-gray-50">
-                            <div class="grid grid-cols-3 gap-3 mb-3">
-                                <div class="bg-white rounded-2xl p-3 text-center shadow-sm border border-gray-50">
-                                    <div class="text-xl font-black text-blue-500">💧 {{ statsWaterCount }}</div>
-                                    <div class="text-[10px] text-gray-400 font-bold uppercase tracking-wider mt-1">浇水</div>
-                                </div>
-                                <div class="bg-white rounded-2xl p-3 text-center shadow-sm border border-gray-50">
-                                    <div class="text-xl font-black text-green-500">🌿 {{ statsFertilizeCount }}</div>
-                                    <div class="text-[10px] text-gray-400 font-bold uppercase tracking-wider mt-1">施肥</div>
-                                </div>
-                                <div class="bg-white rounded-2xl p-3 text-center shadow-sm border border-gray-50">
-                                    <div class="text-xl font-black text-orange-500">📌 {{ statsCareCount }}</div>
-                                    <div class="text-[10px] text-gray-400 font-bold uppercase tracking-wider mt-1">次数</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div v-else-if="isPotStatsLoading && careRecords?.length > 0"
-                            class="px-6 py-4 bg-gray-50/50 border-b border-gray-50">
-                            <div class="grid grid-cols-3 gap-3 mb-3 animate-pulse">
-                                <div class="bg-white rounded-2xl p-3 border border-gray-50 space-y-2">
-                                    <div class="h-6 bg-gray-200 rounded w-14 mx-auto"></div>
-                                    <div class="h-3 bg-gray-100 rounded w-10 mx-auto"></div>
-                                </div>
-                                <div class="bg-white rounded-2xl p-3 border border-gray-50 space-y-2">
-                                    <div class="h-6 bg-gray-200 rounded w-14 mx-auto"></div>
-                                    <div class="h-3 bg-gray-100 rounded w-10 mx-auto"></div>
-                                </div>
-                                <div class="bg-white rounded-2xl p-3 border border-gray-50 space-y-2">
-                                    <div class="h-6 bg-gray-200 rounded w-14 mx-auto"></div>
-                                    <div class="h-3 bg-gray-100 rounded w-10 mx-auto"></div>
-                                </div>
-                            </div>
-                        </div>
-                        -->
-
-                        <div v-if="isCareRecordsLoading && careRecords?.length === 0"
-                            class="p-6 space-y-4 animate-pulse">
-                            <div class="flex items-center justify-between gap-3 p-3 bg-gray-50 rounded-2xl">
-                                <div class="space-y-2">
-                                    <div class="h-4 bg-gray-200 rounded w-24"></div>
-                                    <div class="h-3 bg-gray-100 rounded w-36"></div>
-                                </div>
-                                <div class="w-4 h-4 bg-gray-100 rounded"></div>
-                            </div>
-                            <div class="flex items-center justify-between gap-3 p-3 bg-gray-50 rounded-2xl">
-                                <div class="space-y-2">
-                                    <div class="h-4 bg-gray-200 rounded w-28"></div>
-                                    <div class="h-3 bg-gray-100 rounded w-32"></div>
-                                </div>
-                                <div class="w-4 h-4 bg-gray-100 rounded"></div>
+                        <div v-if="isLoading || (isCareRecordsLoading && !careRecords.length)"
+                            class="divide-y divide-gray-50 animate-pulse" aria-busy="true">
+                            <div v-for="width in ['w-16','w-24','w-12']" :key="width"
+                                class="flex items-center gap-4 px-6 py-4">
+                                <div class="h-3 w-24 rounded-full bg-gray-200"></div>
+                                <div class="h-3 rounded-full bg-gray-100" :class="width"></div>
+                                <i class="fa fa-chevron-right ml-auto text-[10px] text-gray-200"></i>
                             </div>
                         </div>
                         <div v-else-if="careRecords?.length === 0" class="p-10 text-center text-gray-400">暂无养护记录</div>
@@ -715,14 +519,14 @@
                                 <i class="fas text-[12px]"
                                     :class="isTimelineDesc ? 'fa-sort-amount-down' : 'fa-sort-amount-up'"></i>
                             </button>
-                            <button v-if="!isReadOnly" type="button" @click="openAddTimelineModal"
+                            <button v-if="!isLoading && !isReadOnly" type="button" @click="openAddTimelineModal"
                                 class="w-10 h-10 rounded-2xl text-blue-500 flex items-center justify-center text-xl transition active:scale-95 hover:bg-gray-50"
                                 title="记录这一刻" aria-label="记录这一刻">
                                 <i class="fa fa-plus"></i>
                             </button>
                         </div>
                     </div>
-                    <div v-if="isTimelineRecordsLoading && timelineRecords?.length === 0"
+                    <div v-if="isLoading || (isTimelineRecordsLoading && timelineRecords?.length === 0)"
                         class="p-6 space-y-6 animate-pulse">
                         <div class="relative pl-6 border-l-2 border-gray-100">
                             <div class="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-gray-200"></div>
@@ -798,7 +602,7 @@
                 </div>
 
                 <!-- 5. 危险区域 (仅主人可见) -->
-                <div v-if="isOwner" class="pt-8 pb-10 flex flex-col items-center gap-4">
+                <div v-if="!isLoading && isOwner" class="pt-8 pb-10 flex flex-col items-center gap-4">
                     <button v-if="!isArchived" @click="openArchiveModal"
                         class="w-full py-4 rounded-2xl text-gray-600 font-black text-sm bg-gray-100 border border-gray-200 hover:bg-gray-200 transition active:scale-95">
                         <i class="fa fa-archive mr-2"></i> 归档此花盆
@@ -815,7 +619,7 @@
                 </div>
 
                 <!-- 访客转换栏 (仅外部访客可见) -->
-                <div v-if="isPublicVisitor" class="sticky bottom-4 left-0 right-0 z-50 px-4">
+                <div v-if="!isLoading && isPublicVisitor" class="sticky bottom-4 left-0 right-0 z-50 px-4">
                     <div
                         class="bg-green-600 rounded-3xl p-5 shadow-2xl flex items-center justify-between text-white border border-green-500">
                         <div class="flex items-center gap-4">
@@ -1085,6 +889,83 @@
                 </div>
             </div>
 
+            <!-- 养护记录：新增、按日补记、编辑 -->
+            <div v-if="careDraft" class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4"
+                @keydown.esc.stop="closeCareEditor">
+                <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="closeCareEditor"></div>
+                <form role="dialog" aria-modal="true" aria-labelledby="care-editor-title"
+                    class="relative bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl animate-slide-up flex flex-col modal-height-limit keyboard-safe-modal"
+                    :style="{ maxHeight: 'min(' + keyboardModalStyle.maxHeight + ', 84dvh)' }"
+                    @focusin="handleKeyboardFieldFocus" @submit.prevent="saveCareDraft">
+                    <div class="px-6 sm:px-8 pt-8 pb-4 shrink-0 flex justify-between items-center">
+                        <div>
+                            <h3 id="care-editor-title" class="text-xl font-black text-gray-800">
+                                {{ careDraft.id ? '编辑养护记录' : '新增养护记录' }}
+                            </h3>
+                            <p class="text-xs text-gray-400 mt-1">{{ pot.name }}</p>
+                        </div>
+                        <button type="button" aria-label="关闭养护记录" @click="closeCareEditor" :disabled="!!careBusy"
+                            class="w-10 h-10 text-gray-400 hover:text-gray-600 active:scale-95">
+                            <i class="fa fa-times text-xl"></i>
+                        </button>
+                    </div>
+                    <div class="px-6 sm:px-8 pb-4 overflow-y-auto flex-1 no-scrollbar keyboard-safe-modal-scroll">
+                        <fieldset class="space-y-6 min-w-0" :disabled="!!careBusy">
+                            <div>
+                                <label for="care-date" class="block text-xs font-black text-gray-400 mb-2 ml-1">记录日期</label>
+                                <input id="care-date" type="date" required v-model="careDraft.date"
+                                    class="w-full min-w-0 bg-gray-50 border-none rounded-2xl py-4 px-4 font-bold text-gray-800">
+                            </div>
+                            <div>
+                                <p class="text-xs font-black text-gray-400 mb-2 ml-1">养护类型{{ careDraft.id ? '' : '（可多选）' }}</p>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <button v-for="item in careOptions" :key="item.value" type="button"
+                                        :aria-pressed="careDraft.types.includes(item.value)" @click="toggleCareOption(item.value)"
+                                        class="min-w-0 flex flex-col items-center justify-center py-3 px-1 rounded-2xl transition active:scale-95"
+                                        :class="careDraft.types.includes(item.value) ? 'bg-orange-500 text-white' : 'bg-gray-50 text-gray-600'">
+                                        <i :class="item.icon" class="text-lg mb-1"></i>
+                                        <span class="w-full truncate text-xs font-bold">{{ item.label }}</span>
+                                    </button>
+                                </div>
+                                <input v-if="careDraft.types.includes('other')" v-model="careDraft.custom" type="text"
+                                    placeholder="自定义养护动作，如清理枯叶" aria-label="自定义养护动作"
+                                    class="mt-3 w-full bg-gray-50 rounded-2xl py-3 px-4">
+                            </div>
+                            <div>
+                                <label for="care-note" class="block text-xs font-black text-gray-400 mb-2 ml-1">备注说明</label>
+                                <textarea id="care-note" rows="3" v-model="careDraft.description" placeholder="记录一下这次养护…"
+                                    class="w-full bg-gray-50 border-none rounded-2xl py-4 px-6 font-bold text-gray-800 resize-none"></textarea>
+                            </div>
+                            <div>
+                                <p class="text-xs font-black text-gray-400 mb-2 ml-1">上传照片（最多 9 张）</p>
+                                <div class="grid grid-cols-4 gap-2">
+                                    <div v-for="(image, i) in careDraft.images" :key="i"
+                                        class="relative aspect-square bg-gray-100 rounded-xl overflow-hidden">
+                                        <img :src="image.preview || imgUrl(image.url, 100, 100)" alt="" class="w-full h-full object-cover">
+                                        <button type="button" @click="careDraft.images.splice(i, 1)" :aria-label="'移除照片 ' + (i + 1)"
+                                            class="absolute top-1 right-1 bg-black/50 text-white w-6 h-6 rounded-full text-xs">
+                                            <i class="fa fa-times"></i>
+                                        </button>
+                                    </div>
+                                    <button v-if="careDraft.images.length < 9" type="button" @click="careFileInput.click()"
+                                        aria-label="添加养护照片" class="aspect-square border-2 border-dashed border-gray-200 rounded-xl flex flex-col items-center justify-center text-gray-400">
+                                        <i class="fa fa-camera text-xl mb-1"></i><span class="text-xs">添加</span>
+                                    </button>
+                                </div>
+                                <input type="file" ref="careFileInput" multiple accept="image/*" class="hidden" @change="selectCareImages">
+                            </div>
+                        </fieldset>
+                    </div>
+                    <div class="shrink-0 px-6 sm:px-8 pt-3 pb-4 border-t border-gray-50">
+                        <p v-if="careError" role="alert" class="mb-2 text-sm text-red-500">{{ careError }}</p>
+                        <button type="submit" :disabled="careBusy || !careDraft.types.length || !careDraft.date"
+                            class="w-full bg-orange-500 text-white py-4 rounded-2xl text-lg font-black shadow-xl shadow-orange-100 disabled:opacity-50 transition active:scale-[0.98]">
+                            {{ careBusy || (careDraft.id ? '保存修改' : '保存记录') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+
             <!-- 弹窗：添加生长记录 -->
             <div v-if="showAddTimelineModal"
                 class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4">
@@ -1331,7 +1212,7 @@
                         <div class="flex justify-between items-start mb-10 shrink-0">
                             <h2 class="text-2xl font-black text-gray-800">{{ activeCareDate }}</h2>
                             <div class="flex gap-2">
-                                <button v-if="!isReadOnly" @click="goAddCarePageWithDate(activeCareDate)"
+                                <button v-if="!isReadOnly" aria-label="按此日期新增养护" @click="openCareEditor(activeCareDate)"
                                     class="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center text-green-500 transition"><i
                                         class="fa fa-plus"></i></button>
                                 <button @click="closeCareDetails"
@@ -1360,7 +1241,7 @@
                                     </div>
                                 </div>
                                 <div v-if="!isReadOnly" class="flex gap-3">
-                                    <button @click="editRecord(record)"
+                                    <button aria-label="编辑养护记录" @click="openCareEditor(activeCareDate, record)"
                                         class="w-11 h-11 flex items-center justify-center rounded-2xl bg-orange-50 text-orange-400 transition">
                                         <i class="fa fa-edit"></i>
                                     </button>
