@@ -10,7 +10,7 @@ const database = 'my-flower-pots-staging';
 const dataset = 'my_flower_pots_page_visits_staging';
 const hostname = 'test.app.kaside365.com';
 
-export function stagingConfig(production, databases) {
+export function stagingConfig(production, databases, bindDomain = false) {
   const matches = databases.filter(db => db.name === database);
   const id = matches[0]?.uuid;
   if (matches.length !== 1 || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
@@ -26,7 +26,8 @@ export function stagingConfig(production, databases) {
     placement: production.placement,
     workers_dev: false,
     preview_urls: false,
-    routes: [{ pattern: hostname, custom_domain: true }],
+    // Routine deployments preserve the existing dashboard binding without zone permissions.
+    ...(bindDomain ? { routes: [{ pattern: hostname, custom_domain: true }] } : {}),
     keep_vars: true,
     vars: {
       APP_ENV: 'staging',
@@ -44,7 +45,7 @@ export function stagingConfig(production, databases) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const action = process.argv[2];
-  if (!['check', 'deploy'].includes(action)) throw new Error('Expected check or deploy');
+  if (!['check', 'deploy', 'bind-domain'].includes(action)) throw new Error('Expected check, deploy or bind-domain');
   const dry = action === 'check';
   const run = (args, stdio = 'inherit') => execFileSync(process.execPath, [cli, ...args],
     { stdio, encoding: 'utf8', windowsHide: true });
@@ -52,7 +53,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const databases = dry
     ? [{ name: database, uuid: '00000000-0000-4000-8000-000000000001' }]
     : JSON.parse(run(['d1', 'list', '--json'], ['ignore', 'pipe', 'inherit']));
-  const config = stagingConfig(production, databases);
+  const config = stagingConfig(production, databases, action === 'bind-domain');
   writeFileSync(file, JSON.stringify(config, null, 2));
   const flags = ['--config', file];
   run(['deploy', '--dry-run', ...flags]);

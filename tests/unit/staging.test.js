@@ -18,8 +18,10 @@ describe('staging isolation', () => {
     expect(config.assets).toEqual(production.assets);
     expect(config.workers_dev).toBe(false);
     expect(config.preview_urls).toBe(false);
-    expect(config.routes).toEqual([{ pattern: 'test.app.kaside365.com', custom_domain: true }]);
-    expect(config.vars.APP_BASE_URL).toBe('https://' + config.routes[0].pattern);
+    expect(config).not.toHaveProperty('routes');
+    const setup = stagingConfig(production, [db], true);
+    expect(setup.routes).toEqual([{ pattern: 'test.app.kaside365.com', custom_domain: true }]);
+    expect(config.vars.APP_BASE_URL).toBe('https://' + setup.routes[0].pattern);
     expect(config.r2_buckets[0].bucket_name).not.toBe(production.r2_buckets[0].bucket_name);
     expect(config.vars.PAGE_ANALYTICS_DATASET).toBe(config.analytics_engine_datasets[0].dataset);
     expect(config.vars.PAGE_ANALYTICS_DATASET).not.toBe(production.analytics_engine_datasets[0].dataset);

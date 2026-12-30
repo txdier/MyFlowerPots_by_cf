@@ -12,6 +12,7 @@
 
 - Worker 为 `my-flower-pots-api-staging`。D1 和私有 R2 均命名为 `my-flower-pots-staging`，统计数据集为 `my_flower_pots_page_visits_staging`。禁止复制生产用户、附件或密钥。
 - 先在 Cloudflare Access 中为完整主机名配置自托管应用，仅允许指定邮箱，路径留空。关闭 workers.dev 和版本预览。每次变更后用无痕窗口检查首页、静态资源和 API 都需要 Access 登录。
+- 仅首次绑定或恢复域名时，在确认 Access 已生效后，用具有域名权限的账号执行 `npm run build-css && npm run build-frontend-assets && node scripts/staging.js bind-domain`。该命令也会迁移并发布。日常部署保留既有域名，不要求 CI 令牌管理区域路由。
 - 单独为预发布 Worker 设置随机 `JWT_SECRET`。使用 Turnstile 测试密钥，不绑定生产邮件路由，不设置 Resend 密钥。注册不会投递验证邮件。Access 登录与站内登录相互独立。
 - 本地运行 `npm run check:staging` 使用模拟数据库 ID 进行 dry-run，不操作远端。登录 Wrangler 后运行 `npm run deploy:staging` 会重新生成配置，检查 D1 名称和 ID，执行远端迁移并发布。不要手动复用生成文件。CI 使用现有 Cloudflare 账户和令牌，部署时直接绑定已创建的私有 R2 桶。
 - 验收时创建测试用户和花盆，上传、更换和删除图片，确认图片来自本站的 `/api/staging-media/`，分享地址保持测试域名。检查养护提醒和首页加载，再决定是否合并。不需要发布时可重新部署上一版兼容当前表结构的提交，代码回退不会撤销 D1 迁移。
